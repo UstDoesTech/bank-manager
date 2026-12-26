@@ -467,7 +467,7 @@ const Scene = (() => {
   const roomLight = new T.PointLight(0xffd9a0, 1.3, 22); roomLight.position.set(0, 3.8, 0.5); room.add(roomLight);
   const ROLE_X = [-2.4, -0.8, 0.8, 2.4], seatP = [], plateT = [], lamps = [];
   ['Finance director', 'Chief risk officer', 'Treasurer', 'Head of operations'].forEach((role, i) => {
-    const x = ROLE_X[i], p = makePerson({ hue:[0.12, 0.58, 0.83, 0.31][i], staff:true, age:[52, 44, 38, 47][i] }); room.add(p); p.position.set(x, -0.05, -1.5); seatP.push(p);
+    const x = ROLE_X[i], p = makePerson({ hue:[0.12, 0.58, 0.83, 0.31][i], staff:true, age:[52, 44, 38, 47][i] }); room.add(p); p.position.set(x, 0.24, -1.5); seatP.push(p);
     rm(new T.BoxGeometry(0.7, 0.9, 0.1), leather, x, 0.85, -2.05); rm(new T.BoxGeometry(0.8, 0.12, 0.8), leather, x, 0.4, -1.6);
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; plateT.push({ cv, tx, role });
     const pl = new T.Mesh(new T.PlaneGeometry(1.2, 0.3), new T.MeshBasicMaterial({ map:tx })); pl.position.set(x, 1.0, -0.55); pl.rotation.x = -0.45; room.add(pl);
