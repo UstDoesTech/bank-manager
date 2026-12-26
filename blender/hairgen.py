@@ -307,7 +307,7 @@ def build(NEU, B, SKEL, head0, LM, body_surf, log=print, dec=None):
         roots = sample_roots(c.P, tris_where(c.P, c.T, beard_zone(c.P, kind)), {'full': 260, 'goatee': 110, 'tache': 70}[kind], 0.005)
         down = lambda p: np.array([0, -1, 0.25])
         cards = strands(c, roots, down, 0.018 if kind == 'full' else 0.012, 2, 0.008, (0.001, 0.004))
-        out['Beard_' + kind + '_cap'] = (P0, T0, uv_sph(c, P0, 14), N0, 'hairCap')
+        out['Beard_' + kind + '_cap'] = (P0, T0, uv_sph(c, P0, 46), N0, 'hairCap')
         out['Beard_' + kind + '_cards'] = (*cards, 'hairCards')
     log('beards')
     # hats

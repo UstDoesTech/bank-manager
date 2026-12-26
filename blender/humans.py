@@ -223,13 +223,16 @@ class Surf:
                 nW = self.weld.max() + 1
                 e = np.concatenate([self.tris[:, [0, 1]], self.tris[:, [1, 2]], self.tris[:, [2, 0]]])
                 e = self.weld[e]
+                # hems stay put: vertices on an open edge are not smoothed
+                key = np.sort(e, 1); uk, cnt = np.unique(key, axis=0, return_counts=True)
+                pin = np.zeros(nW, bool); pin[uk[cnt == 1].ravel()] = True
                 for _ in range(self.smooth):
                     Q = np.zeros((nW, 3)); Qn = np.zeros(nW); PW = np.zeros((nW, 3))
                     PW[self.weld] = P
                     np.add.at(Q, e[:, 0], PW[e[:, 1]]); np.add.at(Q, e[:, 1], PW[e[:, 0]])
                     np.add.at(Qn, e[:, 0], 1); np.add.at(Qn, e[:, 1], 1)
                     avg = Q / np.maximum(Qn, 1)[:, None]
-                    PW = PW * 0.5 + avg * 0.5
+                    PW = np.where(pin[:, None], PW, PW * 0.5 + avg * 0.5)
                     P = PW[self.weld]
         if self.clampY is not None:
             P[:, 1] = np.maximum(P[:, 1], self.clampY)
@@ -468,7 +471,7 @@ def body_weights(s):
     s.wover = out
     return s
 
-tights = decimated('helper-tights', 0.45)
+tights = decimated('helper-tights', 0.6)
 
 
 def limb_uv(s, scale=9.0):
@@ -497,11 +500,11 @@ limb_uv(tights)
 # shirt: neckline, cuffs, tucked just under the waistband
 sh = C(tights, lambda c: c['neck'])
 sh = C(sh, lambda c: np.where(c['t'] >= 0, CUFF - c['t'], 1.0))
-sh = C(sh, lambda c: np.where(c['t'] >= 0, 1.0, c['y'] - (WAIST - 0.012)))
+sh = C(sh, lambda c: np.where(c['t'] >= 0, 1.0, c['y'] - (WAIST - 0.025)))
 arms = cut(sh, lines(sh)['t'], True); torso = cut(sh, lines(sh)['t'], False)
 sleeveS = cut(arms, SHORT - lines(arms)['t']); sleeveL = cut(arms, lines(arms)['t'] - SHORT)
 torso = piece(torso, 'shirt', 0.005); sleeveS = piece(sleeveS, 'sleeveShort', 0.0055); sleeveL = piece(sleeveL, 'sleeveLong', 0.0055)
-trousers = C(tights, lambda c: np.where(c['t'] >= 0, -1.0, (WAIST + 0.016) - c['y']))
+trousers = C(tights, lambda c: np.where(c['t'] >= 0, -1.0, (WAIST + 0.02) - c['y']))
 trousers = C(trousers, lambda c: c['y'] - (FOOT[1] + 0.035))
 trousers = piece(trousers, 'trousers', 0.0095)
 # a tie down the shirt front, from the collar to just above the waistband, pointed at the end
@@ -760,7 +763,7 @@ def skin_maps(res):
     mask[..., 0] = blur(brow.astype(np.float32), res / 1024 * 0.9) * (0.65 + 0.35 * bn)
     # stubble/beard area: below the cheekbone line, above the neck, not the lips
     cheek_line = E[1] - 0.035 + (ax - 0.03) * 0.25
-    beard = (y < cheek_line) & (y > LM['chin'][1] - 0.055) & (z > -0.02) & ~lips & (ax < 0.075)
+    beard = (y < cheek_line) & (y > LM['chin'][1] - 0.028 + 0.25 * np.clip(-(z - LM['chin'][2]), 0, 0.1)) & (z > -0.02) & ~lips & (ax < 0.075)
     beard &= ~((y > lipY + 0.012) & (ax < 0.012) & (y > LM['nose'][1] - 0.015))
     mask[..., 1] = blur(beard.astype(np.float32), res / 1024 * 3) * (0.75 + 0.25 * vnoise(pos, 2500, 9))
     hairline = (y > E[1] + 0.062 - 0.25 * np.clip(-z + E[2] + 0.02, 0, 1) * 0.5) & (headm > 0.5)

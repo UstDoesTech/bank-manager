@@ -61,7 +61,7 @@
   const mask = names => names.reduce((m, n) => m + Math.pow(2, n), 0);
   function bodyMaterial(p){
     const m = new T.MeshStandardMaterial({ color: lin(p.skin), map: L.tex.skin, normalMap: p.old ? L.tex.normalOld : L.tex.normalYoung, roughness: 0.52, metalness: 0 });
-    m.skinning = true; m.morphTargets = true; m.envMapIntensity = 0.35;
+    m.skinning = true; m.morphTargets = true; m.envMapIntensity = 0.15;
     m.normalScale = (L.tex.normalScale || new T.Vector2(1, 1)).clone().multiplyScalar(p.old ? 1.2 : 0.7);
     const U = { uHide:{ value:p.hide }, uMask:{ value:L.tex.mask }, uHair:{ value:lin(p.brow) }, uBrow:{ value:p.browK }, uStub:{ value:p.stub }, uScalp:{ value:p.scalp }, uTint:{ value:p.tint } };
     m.userData.U = U;
@@ -189,11 +189,11 @@
     if (p.skirt){ const tc = lin(p.tights || 0x2b2526); tint[R('legs')].set(tc.r, tc.g, tc.b, 0.85); }
     const covered = zones;
     const grey = lin(p.hair).getHSL({}).s < 0.12 && lin(p.hair).getHSL({}).l > 0.45;
-    const bodyM = bodyMaterial({ skin:p.skin, old:p.old, hide:mask(covered.map(R)), brow: p.brow || p.hair, browK: grey ? 0.6 : 0.8, stub: p.sex === 'M' && !p.beard ? (p.stubble != null ? p.stubble : 0.12 + rnd() * 0.25) : p.beard === 'short' ? 0.75 : 0, scalp: p.scalp || 0, tint });
+    const bodyM = bodyMaterial({ skin:p.skin, old:p.old, hide:mask(covered.map(R)), brow: p.brow || p.hair, browK: grey ? 0.6 : 0.8, stub: p.sex === 'M' && !p.beard ? (p.stubble != null ? p.stubble : 0.12 + rnd() * 0.25) : p.beard === 'short' ? 0.75 : p.beard === 'full' ? 1.0 : 0, scalp: p.scalp || 0, tint });
     const body = addSkinned('Body', bodyM, true, true);
-    addSkinned('Garment', clothMaterial(col, mask(hideG.map(GA)), 'weave'));
-    if (p.skirt) addSkinned('Skirt', clothMaterial(col, 0, 'twill'));
-    if (jacket) addSkinned('Jacket', clothMaterial(col, mask(jHide.map(GA)), p.outfit === 'suit' ? 'twill' : 'weave'));
+    addSkinned('Garment', clothMaterial(col, mask(hideG.map(GA)), 'weave'), true);
+    if (p.skirt) addSkinned('Skirt', clothMaterial(col, 0, 'twill'), true);
+    if (jacket) addSkinned('Jacket', clothMaterial(col, mask(jHide.map(GA)), p.outfit === 'suit' ? 'twill' : 'weave'), true);
     addSkinned('Shoes', (() => { const m = new T.MeshStandardMaterial({ color: lin(p.shoes || 0x1a1410), roughness: 0.35 }); m.skinning = true; m.morphTargets = true; return m; })());
     const lashM = new T.MeshStandardMaterial({ color: 0x140c08, map: lashTexture(), alphaTest: 0.3, side: T.DoubleSide, roughness: 0.7 }); lashM.skinning = true; lashM.morphTargets = true;
     addSkinned('Lashes', lashM, false, true);
@@ -219,10 +219,10 @@
       const a = onHead('Hair_' + p.hairStyle + '_cap', hairMat(p.hair, false)), b = onHead('Hair_' + p.hairStyle + '_cards', hairMat(p.hair, true), ['long', 'bob', 'curly', 'ponytail', 'bun'].includes(p.hairStyle));
       for (const m of [a, b]) if (m) m.scale.multiplyScalar(s2);
     }
-    if (p.beard && p.beard !== 'short'){ onHead('Beard_' + p.beard + '_cap', hairMat(p.hair, false), false); onHead('Beard_' + p.beard + '_cards', hairMat(p.hair, true), false); }
+    if (p.beard && p.beard !== 'short'){ if (p.beard !== 'full') onHead('Beard_' + p.beard + '_cap', hairMat(p.hair, false), false); onHead('Beard_' + p.beard + '_cards', hairMat(p.hair, true), false); }
     if (p.hat && p.hat !== 'hijab'){ const hm = new T.MeshStandardMaterial({ color: lin(p.hatCol || 0x22324f), roughness: 0.85, side: T.DoubleSide, normalMap: clothTexture('weave') }); hm.normalScale = new T.Vector2(0.4, 0.4);
       const m = onHead('Hat_' + p.hat, hm); if (m && ['long', 'bob', 'curly', 'braids', 'ponytail', 'bun'].includes(p.hairStyle) && !wrapped) m.scale.multiplyScalar(1.04); }
-    if (p.hat === 'hijab'){ const hm = new T.MeshStandardMaterial({ color: lin(p.hatCol || 0x22324f), roughness: 0.85, normalMap: clothTexture('weave') }); hm.skinning = true; hm.morphTargets = true; hm.normalScale = new T.Vector2(0.4, 0.4); addSkinned('Hijab', hm); }
+    if (p.hat === 'hijab'){ const hm = new T.MeshStandardMaterial({ color: lin(p.hatCol || 0x22324f), roughness: 0.85, normalMap: clothTexture('weave') }); hm.skinning = true; hm.morphTargets = true; hm.normalScale = new T.Vector2(0.4, 0.4); addSkinned('Hijab', hm, true); }
     const onBone = (key, bone, mat, cast = true) => { const geo = L.G['Prop_' + key]; if (!geo) return null; const me = new T.Mesh(geo, mat); me.castShadow = cast; B[bone].add(me); extras.push(me); return me; };
     const pm = (hex, rough = 0.7, metal = 0) => new T.MeshStandardMaterial({ color: lin(hex), roughness: rough, metalness: metal });
     if (p.stick) onBone('stick', 'hand.R', pm(0x5b3a22, 0.55));
