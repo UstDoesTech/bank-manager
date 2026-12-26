@@ -10,7 +10,7 @@ server records games to Postgres as a working banking system. The design is in
 | --- | --- |
 | `engine/engine.js` | The game engine: no DOM, deterministic, double-entry ledger. The single source of truth. |
 | `Bank Manager.html`, `web/` | The playable page: a small HTML shell, one stylesheet and the page scripts (`scene.js` the 3D hall, `ui.js` and `screens.js` the screens, `online.js` the optional server link). It loads `engine/engine.js` directly, so there is nothing to build. To play offline, keep the `web/` and `engine/` folders next to the HTML file. |
-| `blender/`, `web/models.js` | The 3D hall, its furniture and the parts people are made from, modelled in Blender by script. `npm run models` builds them and packs them into `web/models.js`. |
+| `blender/`, `web/models.js`, `web/humans.js` | The 3D hall and its furniture, modelled in Blender by script, and the people, built on MakeHuman's CC0 base mesh. `npm run models` builds them and packs them into `web/models.js`; `web/humans.js` assembles a person from them. |
 | `server/` | Fastify game server: accounts, the command API, the replay checker. |
 | `db/migrations/` | Postgres schema, applied automatically on server start. |
 | `tools/`, `test/` | Headless bots and harness, golden snapshots, server and browser tests. |
@@ -59,33 +59,36 @@ npm run visual:update    # approve what the page looks like now (review the imag
 
 ## 3D models
 
-The hall, the front of the hall, the wealth lounge, the upgrade furniture and the boardroom are modelled in Blender, and so
-are the parts the customers and staff are made from (heads, hair, clothes, bags and sticks), the coins, the gilts and the
-loan town. Everything is built by Python scripts, so the models are reviewed and changed like any other code:
+The hall, the front of the hall, the wealth lounge, the upgrade furniture, the boardroom, the coins, the gilts and the loan
+town are modelled in Blender. The customers and staff are built on the base mesh, body shapes, skeleton and skin weights of
+[MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are released under CC0 1.0 (they are fetched at
+build time at a pinned commit, never committed here). Everything is built by Python scripts, so the models are reviewed and
+changed like any other code:
 
 | File | What it makes |
 | --- | --- |
 | `blender/hall.py` | The rooms and furniture, one mesh per material per area, with ambient occlusion baked into a second texture set. Live parts are separate, named nodes: the boards, posters, windows and screens the game draws on, the vault door and wheel, the clock hands. |
-| `blender/people.py` | Realistic people at real size: a sculpted head for men and one for women (brow ridge, eye sockets, cheekbones, jaw and chin, with shading in the vertex colours), eyes with irises and lids, lips for a neutral face, a smile and a frown, eleven hairstyles, five hats and four beards laid over the skull so they fit it, torsos, hips, arms and legs jointed at the elbow and knee, hands with fingers, shoes, and the clothes and props the cast wear. Joint positions are exported as `A_*` nodes, which `scene.js` reads. |
-| `blender/parts.py` | Packs the people's parts with the coins, gilts and loan-town pieces into one library of `P_*` nodes. |
+| `blender/humans.py`, `blender/mh.py` | The people. MakeHuman's macro shapes give a woman and a man at 35 plus morph targets for old, young, heavy, thin, muscular and three ethnic face and body shapes, and for a smile, a frown, a worried look and a blink. The body is posed standing (arms down, legs together) by linear blend skinning, then decimated to about 5,000 triangles with the face kept dense, and weighted to a 26-bone game skeleton. Clothes are cut from MakeHuman's tights and skirt helpers along smooth lines (neckline, cuffs, waistband, hems, a jacket's V), pushed out and smoothed, weighted from the skin under them; shoes are the feet, rounded; lashes grow from the lid. The skin gets a baked detail map (occlusion, lips, flushes), a mask for brows, stubble and a shaved scalp, and normal maps with age lines for the old; the eyes are MakeHuman's, in six colours. |
+| `blender/hairgen.py` | Eleven hairstyles grown as strand cards over a scalp cap, combed by a flow field, pulled by gravity and kept off the head and shoulders; three beards; a beanie, cap, flat cap and turban; glasses. Props (walking stick, handbag, backpack, lanyard, badge, scarf, hood, chef's collar) and the hijab come from `humans.py`. |
+| `blender/parts.py` | The coins, gilts and loan-town pieces, as a library of `P_*` nodes. |
 | `blender/textures.py`, `blender/lib.py` | Tileable textures (marble floor, plaster, wood, felt, the rug) and the modelling helpers. Everything is modelled in three.js units (metres, Y up) so the numbers match `scene.js`. |
-| `tools/models.mjs` | Runs both scripts with Blender as a Python module, compresses the two glTF files (meshopt, quantised) and writes them base64-encoded into `web/models.js`, so the page still runs from a file with no server. |
+| `tools/models.mjs` | Fetches MakeHuman's assets (once), runs the scripts with Blender as a Python module, compresses the three glTF files (meshopt, quantised) and writes them base64-encoded into `web/models.js`, so the page still runs from a file with no server. |
+| `web/humans.js` | Builds a person from the people file: a skeleton at their proportions (the joints move with the morphs), their body shape baked into their own copy of the positions, clothes with the covered skin hidden by region, colours per garment, hair, hat and glasses scaled to their head, and the face morphs live. |
 
 ```
-pip install bpy==5.3.1            # Blender 5.3 as a Python module (Python 3.13)
+pip install bpy==5.3.1 pillow     # Blender 5.3 as a Python module (Python 3.13)
 BLENDER_PY=python npm run models  # about 7 minutes on two cores, most of it baking the occlusion; AO_SIZE=1024 for a quick look
 npm run models -- --pack          # repack blender/out/*.glb without running Blender
 ```
 
 The `models` workflow does the same on GitHub whenever `blender/` changes and commits `web/models.js` back to the branch.
 The page parses the models a moment after it opens; until then (or if WebGL or WebAssembly is missing) the hall and the
-simple figures that `scene.js` draws for itself stand in, so the game never waits for them. Once the parts are in, everyone
-in the hall and the boardroom is rebuilt from them, and walks with bending knees and elbows. Hair is a shell with strips of
-alpha-textured strands laid over it; faces carry a baked normal map (pores, the folds from nose to mouth, and for people
-over 52 forehead lines, crow's feet and bags under the eyes); clothes have a weave or twill normal map and folds at the
-elbows, waist and ankles. The hall reflects a small pre-filtered stand-in of itself, so brass, marble, skin and eyes pick up
-soft light. If the first few seconds of drawing are slow, the scene drops to one pixel per CSS pixel and switches shadows off. The ID photos on documents,
-in the inbox and on the customers' cards are then pictures of the same 3D person, taken in a small studio away from the hall. `web/gltf-loader.js` and `web/meshopt-decoder.js`
+simple figures that `scene.js` draws for itself stand in, so the game never waits for them. Once the people are in, everyone
+in the hall and the boardroom is rebuilt as a skinned person and walks with bending hips, knees and elbows; faces smile,
+frown, worry and blink with the morphs. The hall reflects a small pre-filtered stand-in of itself, so brass, marble, skin
+and eyes pick up soft light. If the first few seconds of drawing are slow, the scene drops to one pixel per CSS pixel and
+switches shadows off. The ID photos on documents, in the inbox and on the customers' cards are pictures of the same 3D
+person, taken in a small studio away from the hall. `web/gltf-loader.js` and `web/meshopt-decoder.js`
 are three.js r128's own loader and decoder, kept beside the page so the models need no extra CDN.
 
 ## How a game is recorded

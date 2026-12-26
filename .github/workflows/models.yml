@@ -23,7 +23,7 @@ jobs:
       - name: Blender as a Python module
         run: |
           sudo apt-get update -q && sudo apt-get install -yq libxxf86vm1 libxi6 libxkbcommon0 libxfixes3 libgl1 libsm6 libxrender1
-          pip install bpy==5.3.1
+          pip install bpy==5.3.1 pillow
       - run: npm ci
       - name: Build and pack the models
         run: BLENDER_PY=python node tools/models.mjs

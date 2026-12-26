@@ -13,7 +13,7 @@ const ROOT = path.join(__dirname, '..'), PAGE = path.join(ROOT, 'Bank Manager.ht
 const ASSETS = { '/engine/engine.js': 'engine/engine.js' };
 for (const f of fs.readdirSync(path.join(ROOT, 'web'))) if (/^[\w-]+\.(js|css)$/.test(f)) ASSETS['/web/' + f] = 'web/' + f;
 
-// Assets go out with an ETag so a returning player revalidates instead of downloading again (web/models.js is about 2 MB).
+// Assets go out with an ETag so a returning player revalidates instead of downloading again (web/models.js is a few MB).
 const cache = new Map();
 function asset(rel){
   const p = path.join(ROOT, rel), key = fs.statSync(p).mtimeMs;

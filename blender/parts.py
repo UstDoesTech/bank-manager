@@ -1,7 +1,6 @@
-"""Builds the part library: realistic people (blender/people.py), coins, gilts and the loan town.
+"""Builds the part library: coins, gilts and the loan town. (People are built by blender/humans.py.)
 
-Each part is a node named P_<key> at the origin. Coins, gilts and town pieces sit where the three.js shapes they replace
-sat. People's parts sit in the space of the joint that carries them, and the joints are empty nodes named A_<joint>.
+Each part is a node named P_<key> at the origin, where the three.js shape it replaces sat.
 """
 import math
 import os
@@ -13,9 +12,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-from lib import (TAU, RX, RY, RZ, S, T, _sharp, box, circle, cyl, empty, export, extrude, grid, image, join, lathe, make_object, material,
-                 reset, sphere, sweep, torus, xf)
-import people
+from lib import RX, RY, T, _sharp, box, cyl, export, join, make_object, material, reset, xf
 
 
 def smoothstep(a, b, x):
@@ -59,34 +56,7 @@ def build(out_path):
     wheels = [xf(cyl(0.035, 0.035, 0.03, 12, 0.006), T(sx * 0.11, -0.135, sz * 0.085) @ RX(math.pi / 2)) for sx in (-1, 1) for sz in (-1, 1)]
     P['carCabin'] = join(deform(box(0.18, 0.08, 0.16, 0.02, 2), lambda x, y, z: (x * (1 - 0.25 * (y + 0.04) / 0.08), y, z * (1 - 0.1 * (y + 0.04) / 0.08))), *wheels)
 
-    people.build(P)
-    # skin detail for the heads: normal maps for young and old faces, carried by the heads and two marker triangles
-    def skin_mat(name, img):
-        m = bpy.data.materials.new(name); nt = m.node_tree
-        pr = nt.nodes['Principled BSDF']; pr.inputs['Roughness'].default_value = 0.55
-        uvn = nt.nodes.new('ShaderNodeUVMap'); uvn.uv_map = 'uv0'
-        ti = nt.nodes.new('ShaderNodeTexImage'); ti.image = img; img.colorspace_settings.name = 'Non-Color'
-        nm = nt.nodes.new('ShaderNodeNormalMap'); nm.uv_map = 'uv0'
-        nt.links.new(uvn.outputs['UV'], ti.inputs['Vector']); nt.links.new(ti.outputs['Color'], nm.inputs['Color'])
-        nt.links.new(nm.outputs['Normal'], pr.inputs['Normal'])
-        return m
-    SK = {}
-    for fem in (False, True):
-        for old in (False, True):
-            nm = ('skinF' if fem else 'skinM') + ('Old' if old else '')
-            SK[nm] = skin_mat(nm, image(nm, people.skin_detail(fem, old), 'JPEG'))
-    obs = []
-    for k, bm in P.items():
-        has_uv = bool(bm.loops.layers.uv)
-        m = SK['skinM'] if k == 'headM' else SK['skinF'] if k == 'headF' else mat
-        obs.append(make_object('P_' + k, bm, m, keep_uv=has_uv, uv0=False))
-    for nm in ('skinMOld', 'skinFOld'):
-        bm = bmesh.new(); uvl = bm.loops.layers.uv.new('uv0')
-        f = bm.faces.new([bm.verts.new(c) for c in ((0, 0, 0), (0.001, 0, 0), (0, 0.001, 0))])
-        for lp, uv in zip(f.loops, ((0, 0), (1, 0), (0, 1))): lp[uvl].uv = uv
-        obs.append(make_object('T_' + nm, bm, SK[nm], keep_uv=True))
-    for k, (x, y, z) in people.ANCHORS.items():
-        obs.append(empty(k, loc=(x, y, z)))
+    obs = [make_object('P_' + k, bm, mat, keep_uv=bool(bm.loops.layers.uv), uv0=False) for k, bm in P.items()]
     export(out_path, obs, vcol=True)
     print('parts: %d' % len(obs))
 
