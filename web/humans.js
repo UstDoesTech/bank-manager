@@ -70,7 +70,7 @@
       sh.vertexShader = 'attribute float region;\nuniform float uHide;\nuniform vec4 uTint[12];\nvarying float vHide;\nvarying vec4 vTint;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHide = mod(floor(uHide / exp2(floor(region + 0.5))), 2.0);\n  vTint = uTint[int(region + 0.5)];');
       sh.fragmentShader = 'uniform sampler2D uMask;\nuniform vec3 uHair;\nuniform float uBrow, uStub, uScalp;\nvarying float vHide;\nvarying vec4 vTint;\n' + sh.fragmentShader
         .replace('void main() {', 'void main() {\n  if (vHide > 0.5) discard;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  vec3 mk = texture2D(uMask, vUv).rgb;\n  diffuseColor.rgb = mix(diffuseColor.rgb, uHair, clamp(mk.r * uBrow, 0.0, 1.0));\n  diffuseColor.rgb = mix(diffuseColor.rgb, uHair * 0.8, clamp(mk.g * uStub, 0.0, 1.0));\n  diffuseColor.rgb = mix(diffuseColor.rgb, uHair * 0.9, clamp(mk.b * uScalp, 0.0, 1.0));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb, vTint.a);');
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  vec3 mk = texture2D(uMask, vUv).rgb;\n  diffuseColor.rgb = mix(diffuseColor.rgb, uHair, clamp(mk.r * uBrow, 0.0, 1.0));\n  vec3 stubC = mix(diffuseColor.rgb * 0.6, uHair * 0.85, clamp((uStub - 0.5) * 2.0, 0.3, 1.0));\n  diffuseColor.rgb = mix(diffuseColor.rgb, stubC, clamp(mk.g * uStub, 0.0, 1.0));\n  diffuseColor.rgb = mix(diffuseColor.rgb, uHair * 0.9, clamp(mk.b * uScalp, 0.0, 1.0));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb, vTint.a);');
     };
     m.customProgramCacheKey = () => 'human-body';
     return m;
@@ -189,7 +189,7 @@
     if (p.skirt){ const tc = lin(p.tights || 0x2b2526); tint[R('legs')].set(tc.r, tc.g, tc.b, 0.85); }
     const covered = zones;
     const grey = lin(p.hair).getHSL({}).s < 0.12 && lin(p.hair).getHSL({}).l > 0.45;
-    const bodyM = bodyMaterial({ skin:p.skin, old:p.old, hide:mask(covered.map(R)), brow: p.brow || p.hair, browK: grey ? 0.6 : 0.8, stub: p.sex === 'M' && !p.beard ? (p.stubble != null ? p.stubble : 0.12 + rnd() * 0.25) : p.beard === 'short' ? 0.75 : p.beard === 'full' ? 1.0 : 0, scalp: p.scalp || 0, tint });
+    const bodyM = bodyMaterial({ skin:p.skin, old:p.old, hide:mask(covered.map(R)), brow: p.brow || p.hair, browK: grey ? 0.45 : 0.8, stub: p.sex === 'M' && !p.beard ? (p.stubble != null ? p.stubble : 0.12 + rnd() * 0.25) : p.beard === 'short' ? 0.75 : p.beard === 'full' ? 1.0 : 0, scalp: p.scalp || 0, tint });
     const body = addSkinned('Body', bodyM, true, true);
     addSkinned('Garment', clothMaterial(col, mask(hideG.map(GA)), 'weave'), true);
     if (p.skirt) addSkinned('Skirt', clothMaterial(col, 0, 'twill'), true);
