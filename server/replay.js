@@ -143,7 +143,7 @@ async function verifyGame(pool, host, gameId) {
          FROM bank.customer c JOIN bank.person p ON p.person_id = c.person_id WHERE c.game_id = $1`, [gameId])).rows;
     if (rows.length !== (state.cast.rid || 0)) problems.push(`${rows.length} stored customers, replay has ${state.cast.rid || 0}`);
     for (const r of state.cast.regs) {
-      const row = rows.find((x) => x.customer_id === r.id), last = r.notes[r.notes.length - 1];
+      const row = rows.find((x) => x.customer_id === r.id), last = r.notes.filter((n) => n.w !== 'Town news').pop();   // town news is a note, not a time they were served, so it is not stored as an event
       if (!row) { problems.push(`customer ${r.name} is not stored`); continue; }
       if (row.full_name !== r.name || row.born_year !== r.born || row.manner !== ((r.look && r.look.t) || 'calm') || row.left_bank !== !!r.gone) problems.push(`customer ${r.name} is stored differently from the replay`);
       if (row.times_served !== r.n || row.events !== r.n) problems.push(`customer ${r.name} was served ${r.n} times in the replay; stored ${row.times_served}, with ${row.events} events`);

@@ -146,7 +146,10 @@ const SKIN_C = ['#f1c9a5','#d8a47f','#b07a52','#8a5a3c','#5c3b28','#e6b98f'], CL
 // The passport-style photo on an ID document. With the characters option it follows the person's look.
 const hexC = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
 function photoHTML(who){
-  const h = who.hue || 0.5, A = appearance(who);
+  // Once the 3D people are loaded, the photo is the person themselves, photographed in a little studio.
+  const shot = A3 => A3 && typeof Scene !== 'undefined' && Scene.portrait ? Scene.portrait(who) : null;
+  const h = who.hue || 0.5, A = appearance(who), src = shot(A);
+  if (src) return `<div class="photo photo-3d"><img src="${src}" alt=""></div>`;
   if (!A) return `<div class="photo" style="background:#a9bccd"><b style="background:${CLOTH_C[Math.floor(h * 997) % CLOTH_C.length]}"></b><i style="background:${SKIN_C[Math.floor(h * 131) % SKIN_C.length]}"></i><u style="background:${(who.age || 0) > 62 ? '#b9b2a5' : HAIR_C[Math.floor(h * 53) % HAIR_C.length]}"></u></div>`;
   const hair = hexC(A.hair), covered = A.hat === 'hijab' || A.hat === 'turban';
   const back = !covered && ['long', 'braids', 'ponytail', 'curly', 'bob'].includes(A.hairStyle) ? `<q style="background:${hair};${A.hairStyle === 'bob' ? 'height:34px' : A.hairStyle === 'curly' ? 'width:46px;margin-left:-23px;height:40px' : ''}"></q>` : '';

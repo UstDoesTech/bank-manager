@@ -66,7 +66,8 @@ loan town. Everything is built by Python scripts, so the models are reviewed and
 | File | What it makes |
 | --- | --- |
 | `blender/hall.py` | The rooms and furniture, one mesh per material per area, with ambient occlusion baked into a second texture set. Live parts are separate, named nodes: the boards, posters, windows and screens the game draws on, the vault door and wheel, the clock hands. |
-| `blender/parts.py` | A library of parts, `P_head`, `P_torso`, `P_capShort` and so on, each in the same place and orientation as the three.js shape it replaces in `scene.js`, so every position and animation still applies. |
+| `blender/people.py` | Realistic people at real size: a sculpted head for men and one for women (brow ridge, eye sockets, cheekbones, jaw and chin, with shading in the vertex colours), eyes with irises and lids, lips for a neutral face, a smile and a frown, eleven hairstyles, five hats and four beards laid over the skull so they fit it, torsos, hips, arms and legs jointed at the elbow and knee, hands with fingers, shoes, and the clothes and props the cast wear. Joint positions are exported as `A_*` nodes, which `scene.js` reads. |
+| `blender/parts.py` | Packs the people's parts with the coins, gilts and loan-town pieces into one library of `P_*` nodes. |
 | `blender/textures.py`, `blender/lib.py` | Tileable textures (marble floor, plaster, wood, felt, the rug) and the modelling helpers. Everything is modelled in three.js units (metres, Y up) so the numbers match `scene.js`. |
 | `tools/models.mjs` | Runs both scripts with Blender as a Python module, compresses the two glTF files (meshopt, quantised) and writes them base64-encoded into `web/models.js`, so the page still runs from a file with no server. |
 
@@ -77,8 +78,10 @@ npm run models -- --pack          # repack blender/out/*.glb without running Ble
 ```
 
 The `models` workflow does the same on GitHub whenever `blender/` changes and commits `web/models.js` back to the branch.
-The page parses the models a moment after it opens; until then (or if WebGL or WebAssembly is missing) the hall that
-`scene.js` draws for itself stands in, so the game never waits for them. `web/gltf-loader.js` and `web/meshopt-decoder.js`
+The page parses the models a moment after it opens; until then (or if WebGL or WebAssembly is missing) the hall and the
+simple figures that `scene.js` draws for itself stand in, so the game never waits for them. Once the parts are in, everyone
+in the hall and the boardroom is rebuilt from them, and walks with bending knees and elbows. The ID photos on documents,
+in the inbox and on the customers' cards are then pictures of the same 3D person, taken in a small studio away from the hall. `web/gltf-loader.js` and `web/meshopt-decoder.js`
 are three.js r128's own loader and decoder, kept beside the page so the models need no extra CDN.
 
 ## How a game is recorded

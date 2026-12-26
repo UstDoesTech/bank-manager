@@ -378,11 +378,12 @@ class Acc:
         return obs
 
 
-def export(path, objects=None):
+def export(path, objects=None, vcol=False):
     kw = dict(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_texcoords=True,
               export_normals=True, export_materials='EXPORT', export_image_format='JPEG', export_jpeg_quality=86,
               export_cameras=False, export_lights=False, export_extras=False, export_animations=False,
               export_skins=False, export_morph=False)
+    if vcol: kw['export_vertex_color'] = 'ACTIVE'
     if objects is not None:
         for o in bpy.context.scene.objects: o.select_set(o in objects)
         kw['use_selection'] = True

@@ -297,6 +297,7 @@ const Scene = (() => {
     if (A.bag === 2){ const b = new T.Mesh(G.pack, mat([0x2b2b2b, 0x22324f, 0x7a2f3f][Math.floor((o.hue || 0) * 17) % 3], 0.8)); b.position.set(0, 1.18, -0.2); body.add(b); }
   }
   function makePerson(o){
+    if (RP) return makeReal(o);
     const h = o.hue != null ? o.hue : Math.random(), age = o.age || 38, staff = !!o.staff;
     const A = !staff && o.who && typeof appearance === 'function' ? appearance(o.who) : null;      // the cast's look, when the game has one
     let sd = Math.floor(h * 1e6) % 2147483646 + 1; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
@@ -347,7 +348,7 @@ const Scene = (() => {
     if (A && A.temper === 'anxious') body.rotation.x = Math.max(body.rotation.x, 0.05);
     g.scale.setScalar(staff ? 1.0 : 1.04);
     if (A) g.scale.y = 1.04 * A.ht;
-    g.userData = { t: new T.Vector3(), via:null, phase: rnd() * 6, speed: 2.4, legP, armP, head, eyes, brows, mouth:{ n:mN, s:mS, f:mF }, blink: 1 + rnd() * 4, look: 0, lookT: rnd() * 3, wait: 0, waitMax: 1, react: null, front:false, temper: A ? A.temper : null, pace: A ? ({ brisk: 3.1, flustered: 2.1, chatty: 2.2, calm: 2.3 }[A.temper] || 2.4) * (A.stick ? 0.7 : 1) : 2.4 };
+    g.userData = { o, t: new T.Vector3(), via:null, phase: rnd() * 6, speed: 2.4, legP, armP, head, eyes, brows, mouth:{ n:mN, s:mS, f:mF }, blink: 1 + rnd() * 4, look: 0, lookT: rnd() * 3, wait: 0, waitMax: 1, react: null, front:false, temper: A ? A.temper : null, pace: A ? ({ brisk: 3.1, flustered: 2.1, chatty: 2.2, calm: 2.3 }[A.temper] || 2.4) * (A.stick ? 0.7 : 1) : 2.4 };
     setFace(g, 'neutral');
     scene.add(g); return g;
   }
@@ -356,12 +357,143 @@ const Scene = (() => {
     u.mouth.n.visible = f === 'neutral' || f === 'worried'; u.mouth.s.visible = f === 'smile'; u.mouth.f.visible = f === 'frown';
     const a = f === 'frown' ? 0.38 : f === 'worried' ? -0.32 : f === 'smile' ? -0.1 : 0;
     u.brows[0].rotation.z = -a; u.brows[1].rotation.z = a;
-    u.brows[0].position.y = u.brows[1].position.y = 0.068 + (f === 'smile' ? 0.01 : f === 'worried' ? 0.01 : f === 'frown' ? -0.006 : 0);
+    const lift = f === 'smile' ? 0.01 : f === 'worried' ? 0.01 : f === 'frown' ? -0.006 : 0;
+    if (u.browY){ u.brows[0].position.y = u.browY[0] + lift * 0.35; u.brows[1].position.y = u.browY[1] + lift * 0.35; }
+    else u.brows[0].position.y = u.brows[1].position.y = 0.068 + lift;
   }
+
+  // ---------- realistic people (Blender part library) ----------
+  // Once web/models.js has been parsed, everyone is rebuilt from modelled parts: a real-size head with eyes, lids, lips and
+  // brows; hair, hats and beards fitted to the skull; jointed arms and legs with elbows, knees, hands and shoes. Until then
+  // the simple figures above stand in. Joint positions come from the A_* nodes in the library.
+  let RP = null;
+  const EYES_BROWN = [0x3b2416, 0x4a2f1f, 0x5b3a22, 0x2a1a12], EYES_LIGHT = [0x6b4a2a, 0x3e6a8a, 0x4f6b3a, 0x5f7f9a, 0x6a7a5a];
+  let hairMap = null;
+  function hairTexture(){
+    if (hairMap) return hairMap;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#c8c8c8'; x.fillRect(0, 0, 64, 256);
+    let sd = 7; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 140; i++){ const v = Math.floor(150 + r() * 105); x.strokeStyle = `rgb(${v},${v},${v})`; x.lineWidth = 0.6 + r() * 1.6; x.beginPath(); const px = r() * 64; x.moveTo(px, 0); x.bezierCurveTo(px + r() * 6 - 3, 90, px + r() * 6 - 3, 170, px + r() * 4 - 2, 256); x.stroke(); }
+    hairMap = new T.CanvasTexture(c); hairMap.wrapS = hairMap.wrapT = T.RepeatWrapping; hairMap.encoding = T.sRGBEncoding;
+    return hairMap;
+  }
+  const RMC = new Map();
+  function rmat(key, make){ let m = RMC.get(key); if (!m){ m = make(); RMC.set(key, m); } return m; }
+  const shade = (hex, k, toward = 0x000000, t = 0) => { const a = new T.Color(hex), b = new T.Color(toward); a.lerp(b, t).multiplyScalar(k); return a.getHex(); };
+  function makeReal(o){
+    const R = RP, An = R.anchors, P = R.parts, v3 = n => An[n].clone();
+    const h = o.hue != null ? o.hue : Math.random(), age = o.age || 38, staff = !!o.staff;
+    const A = !staff && o.who && typeof appearance === 'function' ? appearance(o.who) : null;
+    let sd = Math.floor(h * 1e6) % 2147483646 + 1; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    const pk = a => a[Math.floor(rnd() * a.length)];
+    const fem = A ? A.p === 'f' : staff ? Math.floor(h * 1000) % 2 === 0 : rnd() < 0.5, sfx = fem ? 'F' : 'M';
+    const skinHex = A ? A.skin : SKIN[Math.floor(h * 131) % SKIN.length];
+    const grey = A ? [0xb9b2a5, 0xdcd8d0, 0x8e8a84, 0xf0ede6].includes(A.hair) : age > 62 || (age > 48 && rnd() < 0.35);
+    const hairHex = A ? A.hair : grey ? pk(HAIR_O) : pk(HAIR_Y);
+    const outfit = staff ? 'suit' : A ? A.outfit : rnd() < 0.3 ? 'suit' : 'casual';
+    const topHex = staff ? 0x22324f : A ? A.top : CLOTHES[Math.floor(h * 997) % CLOTHES.length];
+    const legHex = staff ? 0x1b2433 : A ? A.legs : pk(TROUSERS);
+    const skirt = A ? A.skirt : false;
+    const dark = new T.Color(skinHex).getHSL({}).l < 0.42;
+    const eyeHex = dark ? EYES_BROWN[Math.floor(h * 53) % EYES_BROWN.length] : (Math.floor(h * 71) % 3 ? EYES_LIGHT : EYES_BROWN)[Math.floor(h * 37) % 4];
+    const std = (hex, rough = 0.75, extra) => rmat(hex + ':' + rough + (extra ? ':' + JSON.stringify(extra) : ''), () => Object.assign(M(hex, { roughness:rough }), extra || {}));
+    const skinM = std(skinHex, 0.55), faceM = rmat('face:' + skinHex, () => { const m = M(skinHex, { roughness:0.52 }); m.vertexColors = true; return m; });
+    const lipM = std(shade(skinHex, 0.82, 0x9a3a3a, 0.32), 0.42), browM = std(grey ? 0x8e8a84 : shade(hairHex, 0.8), 0.85);
+    const hairM = rmat('hair:' + hairHex, () => { const m = M(hairHex, { roughness:0.5, map:hairTexture() }); m.side = T.DoubleSide; return m; });
+    const topM = std(topHex, 0.8), legM = std(legHex, 0.8), shoeM = std(0x1a1410, 0.35), tightM = std(0x2b2526, 0.6);
+    const g = new T.Group(), body = new T.Group(); g.add(body);
+    const add = (parent, key, m, pos, cast = true) => { const geo = P[key]; if (!geo) return null; const me = new T.Mesh(geo, m); if (pos) me.position.copy(pos); me.castShadow = cast; parent.add(me); return me; };
+    const bw = A ? [0.9, 1, 1.14][A.build] : 1;
+    const torso = add(body, 'torso' + sfx, topM), hips = add(body, 'hips' + sfx, legM);
+    for (const t of [torso, hips]) if (t) t.scale.set(bw, 1, bw);
+    add(body, 'neck', skinM);
+    if (!fem && !skirt && outfit !== 'scrubs' && outfit !== 'chef') add(body, 'belt', std(0x1a1410, 0.5), null, false);
+    // legs and arms: hips, knees and ankles; shoulders, elbows and wrists
+    const legP = [], knees = [], armP = [], elbows = [], wrists = [];
+    for (const n of ['N', 'P']){
+      const hip = new T.Group(); hip.position.copy(v3('A_hip' + n)); hip.position.x *= bw; body.add(hip); legP.push(hip);
+      add(hip, 'thigh', skirt ? tightM : legM);
+      const knee = new T.Group(); knee.position.copy(v3('A_knee')); hip.add(knee); knees.push(knee);
+      add(knee, 'shin', skirt ? tightM : legM);
+      const ankle = new T.Group(); ankle.position.copy(v3('A_ankle')); knee.add(ankle); add(ankle, 'shoe', shoeM);
+      const sh = new T.Group(); sh.position.copy(v3('A_sh' + n)); sh.position.x *= bw; sh.rotation.z = (n === 'N' ? -1 : 1) * 0.07; body.add(sh); armP.push(sh);
+      add(sh, 'upperArm', topM);
+      const el = new T.Group(); el.position.copy(v3('A_elbow')); el.rotation.x = -0.14; sh.add(el); elbows.push(el);
+      add(el, 'forearm', topM);
+      const wr = new T.Group(); wr.position.copy(v3('A_wrist')); el.add(wr); wrists.push(wr);
+      add(wr, 'hand' + n, skinM, null, false);
+    }
+    // head
+    const head = new T.Group(); head.position.copy(v3('A_head')); body.add(head);
+    add(head, 'head' + sfx, faceM); add(head, 'nose' + sfx, skinM, null, false);
+    const style = staff ? (fem ? 'bun' : 'short') : A ? A.hairStyle : pk(['short', 'short', 'crop', 'long', 'bob', 'bun', 'curly', 'bald']);
+    const hat = A ? A.hat : null, covered = hat === 'hijab' || hat === 'turban';
+    if (!covered && !['long', 'bob'].includes(style) && hat !== 'beanie') add(head, 'ears', skinM, null, false);
+    const mouth = { n: add(head, 'lipsN' + sfx, lipM, null, false), s: add(head, 'lipsS' + sfx, lipM, null, false), f: add(head, 'lipsF' + sfx, lipM, null, false) };
+    const eyes = new T.Group(); eyes.position.copy(v3('A_eyes')); head.add(eyes);
+    add(eyes, 'eyeWhite', std(0xf2efe8, 0.18), null, false); add(eyes, 'iris', std(eyeHex, 0.22), null, false); add(eyes, 'pupil', std(0x050505, 0.2), null, false); add(eyes, 'lids', skinM, null, false);
+    const brows = ['N', 'P'].map(n => add(head, 'brow' + n + sfx, browM, v3('A_brow' + n), false));
+    const browY = brows.map(b => b.position.y);
+    if (!covered){ const hm = add(head, 'hair_' + style, hairM); if (hm && hat && hat !== 'turban') hm.scale.setScalar(0.985); }
+    const hatM = A && hat ? rmat('hat:' + A.hatCol, () => { const m = M(A.hatCol, { roughness:0.85 }); m.side = T.DoubleSide; return m; }) : null;
+    if (hat){ const hm = add(head, 'hat_' + hat, hatM); if (hm && ['long', 'bob', 'curly', 'braids', 'ponytail', 'bun'].includes(style) && !covered) hm.scale.setScalar(1.06); if (hat === 'hijab') add(body, 'drape', hatM); }
+    if (A && A.beard){ add(head, 'beard_' + A.beard, hairM, null, false); if (A.beard === 'goatee') add(head, 'beard_tache', hairM, null, false); }
+    if (A ? A.specs : rnd() < (age > 50 ? 0.5 : 0.18)) add(head, 'glasses', std([0x1a1410, 0x6b4a2a, 0x9a9a9a][Math.floor(h * 7) % 3], 0.35), null, false);
+    // clothes
+    const front = fem ? 0.012 : 0;
+    const at = (key, m, z = front) => { const me = add(body, key, m, null, false); if (me){ me.position.z = z; me.scale.set(bw, 1, bw); } return me; };
+    if (outfit === 'suit'){ at('lapels', std(shade(topHex, 0.8), 0.8)); at('shirtV', std(0xf2f0ea, 0.7)); if (!fem) at('tie', std(staff ? 0xc99a3e : [0x7a2f3f, 0x22324f, 0x2c5a3a][Math.floor(h * 11) % 3], 0.5)); }
+    if (outfit === 'hivis') at('vis' + sfx, std(0xd8d8d8, 0.3), 0);
+    if (outfit === 'hoodie') at('hood', topM, 0);
+    if (outfit === 'cardigan') at('placket', std(0xe8e0cc), front * 0.5);
+    if (outfit === 'chef'){ at('collar', std(0xf2f0ea, 0.7), 0); at('placket', std(0xe6e2d8, 0.7), front * 0.5); }
+    if (outfit === 'jumper' || outfit === 'scrubs') at('lanyard', std(outfit === 'scrubs' ? 0x2c8a5a : 0x3b62a8), front * 0.7);
+    if (staff){ const b = add(body, 'badge', brass, null, false); if (b) b.position.set(fem ? 0.09 : 0.1, 1.33, 0.125 + front); }
+    if (skirt) at('skirt', legM, 0);
+    if (o.winter && !staff && rnd() < 0.55 && hat !== 'hijab') at('scarf', std(pk(SCARF), 0.95), 0);
+    if (A && A.stick){ const s = add(wrists[1], 'stick', std(0x5b3a22, 0.6)); if (s) s.position.set(0, -0.5, 0.03); }
+    if (A && A.bag === 1){ const b = add(wrists[0], 'handbag', std([0x7a2f3f, 0x2b2b2b, 0x8a5a3b, 0xd9ab4f][Math.floor(h * 13) % 4], 0.55)); if (b) b.position.set(0, -0.2, 0.02); }
+    if (A && A.bag === 2) at('pack', std([0x2b2b2b, 0x22324f, 0x7a2f3f][Math.floor(h * 17) % 3], 0.8), 0);
+    // posture and height
+    if (age > 68){ body.rotation.x = 0.06; head.rotation.x = -0.06; }
+    if (A && A.temper === 'proud') body.rotation.x = -0.03;
+    if (A && A.temper === 'anxious') body.rotation.x = Math.max(body.rotation.x, 0.045);
+    g.scale.setScalar(A ? A.ht : staff ? 1.0 : 0.97 + rnd() * 0.06);
+    g.userData = { o, real:true, t: new T.Vector3(), via:null, phase: rnd() * 6, speed: 2.4, legP, armP, knees, elbows, head, eyes, brows, browY, mouth, blink: 1 + rnd() * 4, look: 0, lookT: rnd() * 3, wait: 0, waitMax: 1, react: null, front:false, temper: A ? A.temper : null, pace: A ? ({ brisk: 3.1, flustered: 2.1, chatty: 2.2, calm: 2.3 }[A.temper] || 2.4) * (A.stick ? 0.7 : 1) : 2.4 };
+    setFace(g, 'neutral');
+    scene.add(g); return g;
+  }
+  // Swap every figure already in the hall (and the boardroom) for a realistic one, keeping where they are and what they are doing.
+  function rebuildPeople(){
+    const swap = (p, parent) => {
+      if (!p) return p;
+      const u = p.userData, q = makePerson(u.o || {});
+      q.position.copy(p.position); q.rotation.copy(p.rotation); q.visible = p.visible;
+      for (const k of ['via', 'wait', 'waitMax', 'react', 'front', 'speed', 'look', 'lookT']) if (u[k] !== undefined) q.userData[k] = u[k] && u[k].clone ? u[k].clone() : u[k];
+      if (u.t) q.userData.t.copy(u.t);
+      setFace(q, u.face || 'neutral');
+      (p.parent || scene).remove(p); if (parent) parent.add(q);
+      return q;
+    };
+    for (const [k, p] of people) people.set(k, swap(p));
+    for (let i = 0; i < leaving.length; i++) leaving[i] = swap(leaving[i]);
+    for (let i = 0; i < tellers.length; i++) tellers[i] = swap(tellers[i]);
+    analystP = swap(analystP); greeterP = swap(greeterP);
+    for (let i = 0; i < seatP.length; i++) seatP[i] = swap(seatP[i], room);
+    portraits.clear();
+  }
+  // Passport photos: the person built in a little studio far from the hall and photographed head and shoulders.
+  const studio = new T.Group(); studio.position.set(-80, 0, 0); studio.visible = false; scene.add(studio);
+  { const bd = new T.Mesh(new T.PlaneGeometry(3, 3), new T.MeshBasicMaterial({ color:0xa9bccd })); bd.position.set(0, 1.6, -0.6); studio.add(bd);
+    const key = new T.PointLight(0xfff2e0, 0.8, 5); key.position.set(0.6, 1.9, 1.4); studio.add(key);
+    const fill = new T.PointLight(0xdfe8ff, 0.3, 5); fill.position.set(-0.8, 1.6, 1.2); studio.add(fill); }
+  const cam3 = new T.PerspectiveCamera(22, 0.8, 0.1, 20);
+  const portraits = new Map();
   const tellers = []; for (const x of [-3.6, 0, 3.6]){ const p = makePerson({ hue: (x + 9) / 10 + 0.013, staff:true, age:40 }); p.position.set(x, 0, -2.55); p.rotation.y = 0; tellers.push(p); }
   // staff that come with upgrades: a credit analyst at a side desk, and a greeter inside the door once the branch is refurbished
-  const analystP = makePerson({ hue:0.37, staff:true, age:34 }); analystP.position.set(-6.1, 0, 1.1); analystP.rotation.y = 0.35; analystP.visible = false;
-  const greeterP = makePerson({ hue:0.71, staff:true, age:29 }); greeterP.position.set(-2.1, 0, 5.4); greeterP.rotation.y = -0.45; greeterP.visible = false;
+  let analystP = makePerson({ hue:0.37, staff:true, age:34 }); analystP.position.set(-6.1, 0, 1.1); analystP.rotation.y = 0.35; analystP.visible = false;
+  let greeterP = makePerson({ hue:0.71, staff:true, age:29 }); greeterP.position.set(-2.1, 0, 5.4); greeterP.rotation.y = -0.45; greeterP.visible = false;
   let anDesk = mesh(new T.BoxGeometry(1.5, 0.78, 0.7), walnut, -6.1, 0.39, 1.75); anDesk.visible = false;
   let anScreen = mesh(new T.BoxGeometry(0.5, 0.34, 0.04), screenMat, -6.1, 1.0, 1.9); anScreen.visible = false;
   // app: a phone stand on the counter and a QR sign
@@ -486,11 +618,13 @@ const Scene = (() => {
       const w = (t + u.phase) * u.speed * 3.6;
       u.legP[0].rotation.x = Math.sin(w) * 0.55; u.legP[1].rotation.x = -Math.sin(w) * 0.55;
       u.armP[0].rotation.x = -Math.sin(w) * 0.42; u.armP[1].rotation.x = Math.sin(w) * 0.42;
+      if (u.knees){ u.knees[0].rotation.x = 0.06 + 0.6 * Math.max(0, Math.sin(w + 0.5)); u.knees[1].rotation.x = 0.06 + 0.6 * Math.max(0, -Math.sin(w + 0.5)); u.elbows[0].rotation.x = -0.14 - 0.32 * Math.max(0, Math.sin(w)); u.elbows[1].rotation.x = -0.14 - 0.32 * Math.max(0, -Math.sin(w)); }
       p.position.y = Math.abs(Math.cos(w)) * 0.035;
       u.head.rotation.y *= 0.9;
     } else {
       if (u.via){ u.via = null; return; }
       for (const l of u.legP) l.rotation.x *= 0.8;
+      if (u.knees){ for (const k of u.knees) k.rotation.x = k.rotation.x * 0.8 + 0.008; for (const e of u.elbows) e.rotation.x = e.rotation.x * 0.85 - 0.021; }
       u.armP[0].rotation.x = u.armP[0].rotation.x * 0.85 + Math.sin(t * 1.3 + u.phase) * 0.006; u.armP[1].rotation.x = u.armP[1].rotation.x * 0.85 - Math.sin(t * 1.3 + u.phase) * 0.006;
       p.position.y = 0;
       const face = Math.atan2(0 - p.position.x, -1.75 - p.position.z); let dr = face - p.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rotation.y += dr * Math.min(1, dt * 4);
@@ -516,7 +650,7 @@ const Scene = (() => {
   const roomLight = new T.PointLight(0xffd9a0, 1.3, 22); roomLight.position.set(0, 3.8, 0.5); room.add(roomLight);
   const ROLE_X = [-2.4, -0.8, 0.8, 2.4], seatP = [], plateT = [], lamps = [];
   ['Finance director', 'Chief risk officer', 'Treasurer', 'Head of operations'].forEach((role, i) => {
-    const x = ROLE_X[i], p = makePerson({ hue:[0.12, 0.58, 0.83, 0.31][i], staff:true, age:[52, 44, 38, 47][i] }); room.add(p); p.position.set(x, -0.12, -1.5); seatP.push(p);
+    const x = ROLE_X[i], p = makePerson({ hue:[0.12, 0.58, 0.83, 0.31][i], staff:true, age:[52, 44, 38, 47][i] }); room.add(p); p.position.set(x, -0.05, -1.5); seatP.push(p);
     rm(new T.BoxGeometry(0.7, 0.9, 0.1), leather, x, 0.85, -2.05); rm(new T.BoxGeometry(0.8, 0.12, 0.8), leather, x, 0.4, -1.6);
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; plateT.push({ cv, tx, role });
     const pl = new T.Mesh(new T.PlaneGeometry(1.2, 0.3), new T.MeshBasicMaterial({ map:tx })); pl.position.set(x, 1.0, -0.55); pl.rotation.x = -0.45; room.add(pl);
@@ -564,6 +698,8 @@ const Scene = (() => {
       return new T.BufferAttribute(out, k); };
     g.setAttribute('position', fl(src.attributes.position));
     if (src.attributes.normal) g.setAttribute('normal', fl(src.attributes.normal));
+    if (src.attributes.uv) g.setAttribute('uv', fl(src.attributes.uv));
+    if (src.attributes.color) g.setAttribute('color', fl(src.attributes.color));
     if (src.index) g.setIndex(new T.BufferAttribute(new Uint32Array(src.index.array), 1));
     g.applyMatrix4(o.matrixWorld);
     if (!src.attributes.normal) g.computeVertexNormals();
@@ -578,6 +714,8 @@ const Scene = (() => {
     coinG = put(coinG, 'coin'); coins.geometry = coinG;
     if (P.gilt) gilts.geometry = P.gilt;
     scene.traverse(o => { if (o.isMesh && swap.has(o.geometry)) o.geometry = swap.get(o.geometry); });
+    const anchors = {}; gl.scene.traverse(o => { if (o.name.startsWith('A_')) anchors[o.name] = o.position.clone(); });
+    if (P.headM && P.torsoM && anchors.A_head){ RP = { parts: P, anchors }; rebuildPeople(); }
   }
   function useHall(gl){
     const root = gl.scene, by = n => root.getObjectByName(n);
@@ -679,6 +817,23 @@ const Scene = (() => {
         const cw = stage.clientWidth, ch = stage.clientHeight; renderer.setSize(w, h, false); renderer.render(scene, cam2); const u = canvas.toDataURL('image/jpeg', 0.82);
         room.visible = false; if (cw && ch) renderer.setSize(cw, ch, false); snap = true; return u;
       } catch (e) { room.visible = false; return null; }
+    },
+    portrait(who){
+      if (!RP || !who) return null;
+      const key = who.name + ':' + who.hue + ':' + who.age;
+      if (portraits.has(key)) return portraits.get(key);
+      try {
+        const p = makePerson({ hue:who.hue, age:who.age, who }); studio.add(p); p.position.set(0, 0, 0); setFace(p, 'neutral');
+        const hy = RP.anchors.A_head.y * p.scale.y;
+        cam3.position.set(-80, hy - 0.02, 1.05); cam3.lookAt(-80, hy - 0.06, 0); cam3.aspect = 0.8; cam3.updateProjectionMatrix();
+        const vis = []; scene.children.forEach(c => { if (c !== studio && c.visible && !c.isLight){ vis.push(c); c.visible = false; } });
+        studio.visible = true; const cw = stage.clientWidth, ch = stage.clientHeight, sh = renderer.shadowMap.autoUpdate;
+        renderer.shadowMap.autoUpdate = false; renderer.setSize(160, 200, false); renderer.render(scene, cam3); const u = canvas.toDataURL('image/jpeg', 0.85);
+        renderer.shadowMap.autoUpdate = sh; studio.visible = false; vis.forEach(c => c.visible = true); studio.remove(p);
+        if (cw && ch) renderer.setSize(cw, ch, false); snap = true;
+        if (portraits.size > 120) portraits.delete(portraits.keys().next().value);
+        portraits.set(key, u); return u;
+      } catch (e) { return null; }
     },
     setView(m, instant){ if (m !== mode){ mode = m; preset(); if (instant) snap = true; } },
     snapshot(){ try { const pm = mode; mode = 'hall'; preset(); cam.aspect = 1.6; cam.position.copy(want.pos); target.copy(want.tgt); cam.fov = 46; cam.updateProjectionMatrix(); cam.lookAt(target); const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(960, 600, false); renderer.render(scene, cam); const u = canvas.toDataURL('image/jpeg', 0.8); renderer.setSize(w, h, false); cam.aspect = w / h; mode = pm; preset(); snap = true; return u; } catch (e) { return null; } },

@@ -136,6 +136,8 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .doc.id .db{grid-template-columns:70px minmax(0,1fr)}
 .doc.id .idf{display:grid;gap:5px;min-width:0}
 .photo{width:70px;height:84px;border-radius:6px;position:relative;overflow:hidden;grid-row:span 3}
+.photo-3d{background:#a9bccd}
+.photo-3d img{display:block;width:100%;height:100%;object-fit:cover}
 .photo i{position:absolute;left:50%;top:16px;width:32px;height:36px;margin-left:-16px;border-radius:50%}
 .photo b{position:absolute;left:8px;right:8px;bottom:-12px;height:40px;border-radius:50% 50% 0 0}
 .photo u{position:absolute;left:50%;top:12px;width:34px;height:18px;margin-left:-17px;border-radius:18px 18px 4px 4px}
