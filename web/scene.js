@@ -107,6 +107,19 @@ const Scene = (() => {
 
   // lights
   const hemi = new T.HemisphereLight(0xd8f0e6, 0x0a1714, 0.85); scene.add(hemi);
+  // Light bounced round the room: a small stand-in hall (green walls, warm lamps and ceiling, daylight from the front windows)
+  // pre-filtered into an environment map, so brass, marble, skin and eyes pick up soft reflections. The hemisphere light then
+  // does less of the work.
+  let ENV = 1;
+  try {
+    const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), glow = (hex, k) => new T.MeshBasicMaterial({ color: new T.Color(hex).multiplyScalar(k), toneMapped:false });
+    const room = new T.Mesh(new T.BoxGeometry(30, 12, 22), [glow(0x163a31, 1), glow(0x163a31, 1), glow(0x3a3226, 1.2), glow(0x1f4a40, 0.9), glow(0x18392f, 1), glow(0x163a31, 1)].map(m => (m.side = T.BackSide, m)));
+    room.position.y = 5; es.add(room);
+    for (const [hex, k, w, h, x, y, z, rx, ry] of [[0xffe3b5, 2.2, 14, 6, 0, 10.9, -1, Math.PI / 2, 0], [0xdcecff, 1.8, 16, 3.5, 0, 3, 10.9, 0, Math.PI], [0xffd58a, 6, 1, 1, -4.6, 4.6, -10.9, 0, 0], [0xffd58a, 6, 1, 1, 4.6, 4.6, -10.9, 0, 0], [0xc99a3e, 1.2, 12, 4, 0, 2.6, -10.8, 0, 0]]){
+      const q = new T.Mesh(new T.PlaneGeometry(w, h), glow(hex, k)); q.position.set(x, y, z); q.rotation.set(rx, ry, 0); es.add(q);
+    }
+    scene.environment = pm.fromScene(es, 0.04).texture; pm.dispose(); ENV = 0.5; hemi.intensity *= ENV;
+  } catch (e) { scene.environment = null; }
   const sun = new T.DirectionalLight(0xffe4bd, 1.15); sun.position.set(4, 11, 7); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left:-11, right:11, top:11, bottom:-11, near:1, far:30 }); scene.add(sun);
   const warm = new T.PointLight(0xffc27a, 0.6, 16); warm.position.set(0, 4, -0.8); scene.add(warm);
@@ -378,6 +391,38 @@ const Scene = (() => {
     hairMap = new T.CanvasTexture(c); hairMap.wrapS = hairMap.wrapT = T.RepeatWrapping; hairMap.encoding = T.sRGBEncoding;
     return hairMap;
   }
+  let strandMap = null;
+  function strandTexture(){
+    if (strandMap) return strandMap;
+    const W = 256, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    let sd = 11; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 230; i++){
+      const px = r() * W, len = H * (0.55 + r() * 0.45), v = Math.floor(170 + r() * 85), wob = r() * 10 - 5;
+      const g = x.createLinearGradient(0, 0, 0, len); g.addColorStop(0, `rgba(${v},${v},${v},1)`); g.addColorStop(0.8, `rgba(${v},${v},${v},0.9)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      x.strokeStyle = g; x.lineWidth = 1 + r() * 2.2; x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + wob, len * 0.35, px - wob, len * 0.7, px + wob * 0.5, len); x.stroke();
+    }
+    strandMap = new T.CanvasTexture(c); strandMap.flipY = false; strandMap.encoding = T.sRGBEncoding; strandMap.anisotropy = 4;
+    return strandMap;
+  }
+  // Tangent-space normal maps drawn from a height pattern: a plain weave for tops and a twill for trousers.
+  const clothMaps = {};
+  function clothTexture(kind){
+    if (clothMaps[kind]) return clothMaps[kind];
+    const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N), h = new Float32Array(N * N);
+    let sd = kind === 'twill' ? 5 : 3; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, nz = Array.from({ length: N * N }, r);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){
+      const a = i / N * Math.PI * 2 * 16, b = j / N * Math.PI * 2 * 16;
+      h[j * N + i] = (kind === 'twill' ? Math.sin((i + j) / N * Math.PI * 2 * 24) * 0.6 + Math.sin(a) * 0.2 : (Math.sin(a) * Math.sin(b * 0.5 + Math.PI / 2 * Math.sign(Math.sin(a * 0.5)))) * 0.7) + nz[j * N + i] * 0.35;
+    }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){
+      const hx = h[j * N + (i + 1) % N] - h[j * N + (i + N - 1) % N], hy = h[((j + 1) % N) * N + i] - h[((j + N - 1) % N) * N + i];
+      let nx = -hx * 0.9, ny = -hy * 0.9, nz2 = 1; const l = Math.hypot(nx, ny, nz2); nx /= l; ny /= l; nz2 /= l;
+      const o = (j * N + i) * 4; img.data[o] = (nx * 0.5 + 0.5) * 255; img.data[o + 1] = (ny * 0.5 + 0.5) * 255; img.data[o + 2] = (nz2 * 0.5 + 0.5) * 255; img.data[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(kind === 'twill' ? 9 : 7, kind === 'twill' ? 9 : 7); t.anisotropy = 4;
+    return (clothMaps[kind] = t);
+  }
   const RMC = new Map();
   function rmat(key, make){ let m = RMC.get(key); if (!m){ m = make(); RMC.set(key, m); } return m; }
   const shade = (hex, k, toward = 0x000000, t = 0) => { const a = new T.Color(hex), b = new T.Color(toward); a.lerp(b, t).multiplyScalar(k); return a.getHex(); };
@@ -398,10 +443,15 @@ const Scene = (() => {
     const dark = new T.Color(skinHex).getHSL({}).l < 0.42;
     const eyeHex = dark ? EYES_BROWN[Math.floor(h * 53) % EYES_BROWN.length] : (Math.floor(h * 71) % 3 ? EYES_LIGHT : EYES_BROWN)[Math.floor(h * 37) % 4];
     const std = (hex, rough = 0.75, extra) => rmat(hex + ':' + rough + (extra ? ':' + JSON.stringify(extra) : ''), () => Object.assign(M(hex, { roughness:rough }), extra || {}));
-    const skinM = std(skinHex, 0.55), faceM = rmat('face:' + skinHex, () => { const m = M(skinHex, { roughness:0.52 }); m.vertexColors = true; return m; });
+    const old = age > 52, sk = R.skin || {}, skinMap = sk[sfx + (old ? 'Old' : '')];
+    const skinM = std(skinHex, 0.58, { envMapIntensity:0.35 });
+    const faceM = rmat('face:' + skinHex + sfx + old, () => { const m = M(skinHex, { roughness:0.56 }); m.vertexColors = true; m.envMapIntensity = 0.35;
+      if (skinMap){ m.normalMap = skinMap; m.normalScale = sk.scale.clone().multiplyScalar(old ? 1.15 : 0.8); } return m; });
     const lipM = std(shade(skinHex, 0.82, 0x9a3a3a, 0.32), 0.42), browM = std(grey ? 0x8e8a84 : shade(hairHex, 0.8), 0.85);
-    const hairM = rmat('hair:' + hairHex, () => { const m = M(hairHex, { roughness:0.5, map:hairTexture() }); m.side = T.DoubleSide; return m; });
-    const topM = std(topHex, 0.8), legM = std(legHex, 0.8), shoeM = std(0x1a1410, 0.35), tightM = std(0x2b2526, 0.6);
+    const hairM = rmat('hair:' + hairHex, () => { const m = M(shade(hairHex, 0.78), { roughness:0.55, map:hairTexture() }); m.side = T.DoubleSide; m.envMapIntensity = 0.4; return m; });
+    const cardM = rmat('hairc:' + hairHex, () => { const m = M(hairHex, { roughness:0.42, map:strandTexture() }); m.side = T.DoubleSide; m.alphaTest = 0.42; m.alphaToCoverage = true; m.envMapIntensity = 0.6; return m; });
+    const cloth = (hex, kind, rough) => rmat('cloth:' + hex + kind, () => { const m = M(hex, { roughness:rough }); m.normalMap = clothTexture(kind); m.normalScale = new T.Vector2(0.45, 0.45); m.envMapIntensity = 0.35; return m; });
+    const topM = cloth(topHex, 'weave', 0.82), legM = cloth(legHex, 'twill', 0.8), shoeM = std(0x1a1410, 0.32), tightM = std(0x2b2526, 0.6);
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const add = (parent, key, m, pos, cast = true) => { const geo = P[key]; if (!geo) return null; const me = new T.Mesh(geo, m); if (pos) me.position.copy(pos); me.castShadow = cast; parent.add(me); return me; };
     const bw = A ? [0.9, 1, 1.14][A.build] : 1;
@@ -432,13 +482,18 @@ const Scene = (() => {
     if (!covered && !['long', 'bob'].includes(style) && hat !== 'beanie') add(head, 'ears', skinM, null, false);
     const mouth = { n: add(head, 'lipsN' + sfx, lipM, null, false), s: add(head, 'lipsS' + sfx, lipM, null, false), f: add(head, 'lipsF' + sfx, lipM, null, false) };
     const eyes = new T.Group(); eyes.position.copy(v3('A_eyes')); head.add(eyes);
-    add(eyes, 'eyeWhite', std(0xf2efe8, 0.18), null, false); add(eyes, 'iris', std(eyeHex, 0.22), null, false); add(eyes, 'pupil', std(0x050505, 0.2), null, false); add(eyes, 'lids', skinM, null, false);
+    add(eyes, 'eyeWhite', std(0xefe9e0, 0.12, { envMapIntensity:1 }), null, false); add(eyes, 'iris', std(eyeHex, 0.08, { envMapIntensity:1.2 }), null, false); add(eyes, 'pupil', std(0x050505, 0.06, { envMapIntensity:1.2 }), null, false); add(eyes, 'lids', skinM, null, false);
+    add(eyes, 'lashes', rmat('lash', () => { const m = M(0x120c08, { roughness:0.6 }); m.side = T.DoubleSide; return m; }), null, false);
     const brows = ['N', 'P'].map(n => add(head, 'brow' + n + sfx, browM, v3('A_brow' + n), false));
     const browY = brows.map(b => b.position.y);
-    if (!covered){ const hm = add(head, 'hair_' + style, hairM); if (hm && hat && hat !== 'turban') hm.scale.setScalar(0.985); }
+    if (!covered){ for (const hm of [add(head, 'hair_' + style, hairM), add(head, 'hairc_' + style, cardM, null, false)]) if (hm && hat && hat !== 'turban') hm.scale.setScalar(0.985); }
     const hatM = A && hat ? rmat('hat:' + A.hatCol, () => { const m = M(A.hatCol, { roughness:0.85 }); m.side = T.DoubleSide; return m; }) : null;
     if (hat){ const hm = add(head, 'hat_' + hat, hatM); if (hm && ['long', 'bob', 'curly', 'braids', 'ponytail', 'bun'].includes(style) && !covered) hm.scale.setScalar(1.06); if (hat === 'hijab') add(body, 'drape', hatM); }
-    if (A && A.beard){ add(head, 'beard_' + A.beard, hairM, null, false); if (A.beard === 'goatee') add(head, 'beard_tache', hairM, null, false); }
+    if (A && A.beard){ add(head, 'beard_' + A.beard, hairM, null, false); if (A.beard === 'goatee') add(head, 'beard_tache', hairM, null, false); if (A.beard === 'full') add(head, 'beardc_full', cardM, null, false); }
+    // no two faces alike: a little more or less width, length, nose, mouth and ears
+    head.scale.set(0.95 + rnd() * 0.1, 0.97 + rnd() * 0.06, 0.96 + rnd() * 0.08);
+    head.children.forEach(c => { if (c.geometry === P['nose' + sfx]) c.scale.set(0.85 + rnd() * 0.3, 0.9 + rnd() * 0.2, 0.85 + rnd() * 0.3); if (c.geometry === P.ears) c.scale.setScalar(0.9 + rnd() * 0.22); });
+    for (const k of ['n', 's', 'f']) if (mouth[k]) mouth[k].scale.set(0.9 + (h * 37 % 1) * 0.22, 0.85 + (h * 53 % 1) * 0.35, 1);
     if (A ? A.specs : rnd() < (age > 50 ? 0.5 : 0.18)) add(head, 'glasses', std([0x1a1410, 0x6b4a2a, 0x9a9a9a][Math.floor(h * 7) % 3], 0.35), null, false);
     // clothes
     const front = fem ? 0.012 : 0;
@@ -486,8 +541,8 @@ const Scene = (() => {
   // Passport photos: the person built in a little studio far from the hall and photographed head and shoulders.
   const studio = new T.Group(); studio.position.set(-80, 0, 0); studio.visible = false; scene.add(studio);
   { const bd = new T.Mesh(new T.PlaneGeometry(3, 3), new T.MeshBasicMaterial({ color:0xa9bccd })); bd.position.set(0, 1.6, -0.6); studio.add(bd);
-    const key = new T.PointLight(0xfff2e0, 0.8, 5); key.position.set(0.6, 1.9, 1.4); studio.add(key);
-    const fill = new T.PointLight(0xdfe8ff, 0.3, 5); fill.position.set(-0.8, 1.6, 1.2); studio.add(fill); }
+    const key = new T.PointLight(0xfff2e0, 0.55, 5); key.position.set(0.6, 1.9, 1.4); studio.add(key);
+    const fill = new T.PointLight(0xdfe8ff, 0.18, 5); fill.position.set(-0.8, 1.6, 1.2); studio.add(fill); }
   const cam3 = new T.PerspectiveCamera(22, 0.8, 0.1, 20);
   const portraits = new Map();
   const tellers = []; for (const x of [-3.6, 0, 3.6]){ const p = makePerson({ hue: (x + 9) / 10 + 0.013, staff:true, age:40 }); p.position.set(x, 0, -2.55); p.rotation.y = 0; tellers.push(p); }
@@ -549,7 +604,7 @@ const Scene = (() => {
   function atmosphere(){
     if (!S) return; sceneNow = sceneFacts();
     sun.intensity = { clear:1.15, cloud:0.85, rain:0.55, snow:0.8 }[sceneNow.weather]; sun.color.setHex(sceneNow.day > 0.65 ? 0xffc890 : sceneNow.day > 0.3 ? 0xffe4bd : 0xfff0d8);
-    hemi.intensity = sceneNow.weather === 'rain' ? 0.7 : 0.85;
+    hemi.intensity = (sceneNow.weather === 'rain' ? 0.7 : 0.85) * ENV;
     analystP.visible = mode !== 'booth' && sceneNow.analyst; anDesk.visible = anScreen.visible = sceneNow.analyst; greeterP.visible = mode !== 'booth' && sceneNow.refurb;
     appStand.visible = appFace.visible = sceneNow.app; tellers[0].visible = sceneNow.cashier;
   }
@@ -561,7 +616,7 @@ const Scene = (() => {
     const vf = hdeg => clamp(T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(hdeg) / 2) / Math.max(a, 0.5))), 34, 76);
     if (mode === 'booth'){ want.pos.set(0, 1.8, -2.62); want.tgt.set(0, 1.54, 2.2); want.fov = vf(a < 1.2 ? 52 : 58); }
     else { const tall = a < 1.15; want.pos.set(0, tall ? 6.4 : 6.2, tall ? 10.4 : 10.2); want.tgt.set(0, tall ? 1.7 : 1.2, -1.8); want.fov = a > 2.6 ? 30 : Math.max(vf(64), a > 1.6 ? 46 : 0); if (a > 2.6) want.tgt.y = 1.9; }
-    tellers[1].visible = mode !== 'booth'; greeterP.visible = mode !== 'booth' && !!sceneNow.refurb; analystP.visible = mode !== 'booth' && !!sceneNow.analyst; front.visible = mode === 'booth'; faceLight.intensity = mode === 'booth' ? 1.6 : 0.6;
+    tellers[1].visible = mode !== 'booth'; greeterP.visible = mode !== 'booth' && !!sceneNow.refurb; analystP.visible = mode !== 'booth' && !!sceneNow.analyst; front.visible = mode === 'booth'; faceLight.intensity = (mode === 'booth' ? 1.6 : 0.6) * (ENV < 1 ? 0.62 : 1);
     const ab = $('#app'); if (ab) ab.dataset.booth = mode === 'booth' ? '1' : '';
   }
   function resize(){
@@ -571,8 +626,13 @@ const Scene = (() => {
   new ResizeObserver(resize).observe(stage); resize();
 
   let last = performance.now(), t0 = last, paused = false;
+  // If the first few seconds of drawing are slow (an older phone), drop to one pixel per CSS pixel and switch shadows off.
+  let perfN = 0, perfT = 0, checked = false;
   function frame(now){
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; const t = (now - t0) / 1000;
+    if (!checked && !document.hidden && !paused && stage.clientWidth && raw < 1){ perfN++; perfT += raw;
+      if (perfN === 150){ checked = true;
+        if (perfT / perfN > 0.036){ renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); resize(); } } }
     if (!document.hidden && !paused){
       // people
       for (const [, p] of people) step(p, dt, t);
@@ -715,7 +775,8 @@ const Scene = (() => {
     if (P.gilt) gilts.geometry = P.gilt;
     scene.traverse(o => { if (o.isMesh && swap.has(o.geometry)) o.geometry = swap.get(o.geometry); });
     const anchors = {}; gl.scene.traverse(o => { if (o.name.startsWith('A_')) anchors[o.name] = o.position.clone(); });
-    if (P.headM && P.torsoM && anchors.A_head){ RP = { parts: P, anchors }; rebuildPeople(); }
+    const skin = {}; gl.scene.traverse(o => { if (!o.isMesh || !o.material || !o.material.normalMap) return; const k = { P_headM:'M', P_headF:'F', T_skinMOld:'MOld', T_skinFOld:'FOld' }[o.name]; if (k){ skin[k] = o.material.normalMap; skin.scale = o.material.normalScale.clone(); } });
+    if (P.headM && P.torsoM && anchors.A_head){ RP = { parts: P, anchors, skin }; rebuildPeople(); }
   }
   function useHall(gl){
     const root = gl.scene, by = n => root.getObjectByName(n);
@@ -736,6 +797,9 @@ const Scene = (() => {
       o.receiveShadow = true;
       o.castShadow = !o.material.transparent && !/Floor|Rug|Wall|Dado|Window|Door|Poster|Board|Screen|Glass/.test(o.name);
       if (o.material.name === 'Wall' && !wallMats.includes(o.material)) wallMats.push(o.material);
+      const mn = o.material.name || '';
+      o.material.envMapIntensity = /Brass|Frame|Steel/.test(mn) ? 1.0 : /Floor|RoomFloor/.test(mn) ? 0.3 : /Stone|CounterTop|Glass/.test(mn) ? 0.6 : 0.45;
+      if (mn === 'Floor') o.material.roughness = 0.42;
     });
     const hallG = by('Hall'), frontG = by('Front'), loungeG = by('Lounge'), roomG = by('Room'), anG = by('AnalystDesk'), appG = by('AppStand');
     if (!hallG || !frontG) return;

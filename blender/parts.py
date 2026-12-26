@@ -13,7 +13,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
-from lib import (TAU, RX, RY, RZ, S, T, _sharp, box, circle, cyl, empty, export, extrude, grid, join, lathe, make_object, material,
+from lib import (TAU, RX, RY, RZ, S, T, _sharp, box, circle, cyl, empty, export, extrude, grid, image, join, lathe, make_object, material,
                  reset, sphere, sweep, torus, xf)
 import people
 
@@ -60,10 +60,31 @@ def build(out_path):
     P['carCabin'] = join(deform(box(0.18, 0.08, 0.16, 0.02, 2), lambda x, y, z: (x * (1 - 0.25 * (y + 0.04) / 0.08), y, z * (1 - 0.1 * (y + 0.04) / 0.08))), *wheels)
 
     people.build(P)
+    # skin detail for the heads: normal maps for young and old faces, carried by the heads and two marker triangles
+    def skin_mat(name, img):
+        m = bpy.data.materials.new(name); nt = m.node_tree
+        pr = nt.nodes['Principled BSDF']; pr.inputs['Roughness'].default_value = 0.55
+        uvn = nt.nodes.new('ShaderNodeUVMap'); uvn.uv_map = 'uv0'
+        ti = nt.nodes.new('ShaderNodeTexImage'); ti.image = img; img.colorspace_settings.name = 'Non-Color'
+        nm = nt.nodes.new('ShaderNodeNormalMap'); nm.uv_map = 'uv0'
+        nt.links.new(uvn.outputs['UV'], ti.inputs['Vector']); nt.links.new(ti.outputs['Color'], nm.inputs['Color'])
+        nt.links.new(nm.outputs['Normal'], pr.inputs['Normal'])
+        return m
+    SK = {}
+    for fem in (False, True):
+        for old in (False, True):
+            nm = ('skinF' if fem else 'skinM') + ('Old' if old else '')
+            SK[nm] = skin_mat(nm, image(nm, people.skin_detail(fem, old), 'JPEG'))
     obs = []
     for k, bm in P.items():
         has_uv = bool(bm.loops.layers.uv)
-        obs.append(make_object('P_' + k, bm, mat, keep_uv=has_uv, uv0=False))
+        m = SK['skinM'] if k == 'headM' else SK['skinF'] if k == 'headF' else mat
+        obs.append(make_object('P_' + k, bm, m, keep_uv=has_uv, uv0=False))
+    for nm in ('skinMOld', 'skinFOld'):
+        bm = bmesh.new(); uvl = bm.loops.layers.uv.new('uv0')
+        f = bm.faces.new([bm.verts.new(c) for c in ((0, 0, 0), (0.001, 0, 0), (0, 0.001, 0))])
+        for lp, uv in zip(f.loops, ((0, 0), (1, 0), (0, 1))): lp[uvl].uv = uv
+        obs.append(make_object('T_' + nm, bm, SK[nm], keep_uv=True))
     for k, (x, y, z) in people.ANCHORS.items():
         obs.append(empty(k, loc=(x, y, z)))
     export(out_path, obs, vcol=True)

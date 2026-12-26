@@ -80,7 +80,11 @@ npm run models -- --pack          # repack blender/out/*.glb without running Ble
 The `models` workflow does the same on GitHub whenever `blender/` changes and commits `web/models.js` back to the branch.
 The page parses the models a moment after it opens; until then (or if WebGL or WebAssembly is missing) the hall and the
 simple figures that `scene.js` draws for itself stand in, so the game never waits for them. Once the parts are in, everyone
-in the hall and the boardroom is rebuilt from them, and walks with bending knees and elbows. The ID photos on documents,
+in the hall and the boardroom is rebuilt from them, and walks with bending knees and elbows. Hair is a shell with strips of
+alpha-textured strands laid over it; faces carry a baked normal map (pores, the folds from nose to mouth, and for people
+over 52 forehead lines, crow's feet and bags under the eyes); clothes have a weave or twill normal map and folds at the
+elbows, waist and ankles. The hall reflects a small pre-filtered stand-in of itself, so brass, marble, skin and eyes pick up
+soft light. If the first few seconds of drawing are slow, the scene drops to one pixel per CSS pixel and switches shadows off. The ID photos on documents,
 in the inbox and on the customers' cards are then pictures of the same 3D person, taken in a small studio away from the hall. `web/gltf-loader.js` and `web/meshopt-decoder.js`
 are three.js r128's own loader and decoder, kept beside the page so the models need no extra CDN.
 
