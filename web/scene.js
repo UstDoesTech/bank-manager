@@ -312,7 +312,7 @@ const Scene = (() => {
   let appFace = mesh(new T.PlaneGeometry(0.28, 0.42), M(0xffffff, { emissive:0x2a8a6a, emissiveIntensity:0.9 }), 5.2, 1.4, -1.57); appFace.visible = false;
   // Card ids restart at 1 in every game, so a person is identified by the card and who it describes, not the id alone.
   const pkey = c => c.id + ':' + c.who.hue + ':' + c.who.age + ':' + c.who.name;
-  const QUEUE = [[0, -0.98], [0.34, 0.62], [-0.3, 1.78], [0.3, 2.9], [-0.24, 4.0], [0.2, 5.1]];
+  const QUEUE = [[0, -0.74], [0.34, 0.62], [-0.3, 1.78], [0.3, 2.9], [-0.24, 4.0], [0.2, 5.1]];
   const ENTRY = new T.Vector3(1.9, 0, 7.35), LANE_IN = new T.Vector3(0.05, 0, 6.3), LANE_OUT = new T.Vector3(1.7, 0, -0.95);
   const WORRIED = { hardship:1, wmVuln:1, app:1 };
 
@@ -371,7 +371,7 @@ const Scene = (() => {
   function preset(){
     const a = cam.aspect || 1;
     const vf = hdeg => clamp(T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(hdeg) / 2) / Math.max(a, 0.5))), 34, 76);
-    if (mode === 'booth'){ want.pos.set(0, 1.8, -2.62); want.tgt.set(0, 1.54, 2.2); want.fov = vf(a < 1.2 ? 52 : 58); }
+    if (mode === 'booth'){ want.pos.set(0, 1.76, -2.75); want.tgt.set(0, 1.12, 2.2); want.fov = vf(a < 1.2 ? 52 : 58); }
     else { const tall = a < 1.15; want.pos.set(0, tall ? 6.4 : 6.2, tall ? 10.4 : 10.2); want.tgt.set(0, tall ? 1.7 : 1.2, -1.8); want.fov = a > 2.6 ? 30 : Math.max(vf(64), a > 1.6 ? 46 : 0); if (a > 2.6) want.tgt.y = 1.9; }
     tellers[1].visible = mode !== 'booth'; greeterP.visible = mode !== 'booth' && !!sceneNow.refurb; analystP.visible = mode !== 'booth' && !!sceneNow.analyst; front.visible = mode === 'booth'; faceLight.intensity = (mode === 'booth' ? 1.6 : 0.6) * (ENV < 1 ? 0.62 : 1);
     const ab = $('#app'); if (ab) ab.dataset.booth = mode === 'booth' ? '1' : '';
@@ -630,7 +630,7 @@ const Scene = (() => {
     monthTurn(){ vaultSpin = reduce ? 0 : 1.6; },
     boardroom(w = 960, h = 400){
       try {
-        drawRoom(roomFacts()); room.visible = true; cam2.aspect = w / h; cam2.updateProjectionMatrix(); cam2.position.set(80, 2.0, 3.3); cam2.lookAt(80, 1.35, -1.8); Toons.updateAll(cam2);
+        drawRoom(roomFacts()); room.visible = true; cam2.aspect = w / h; cam2.updateProjectionMatrix(); cam2.position.set(80, 2.0, 3.3); cam2.lookAt(80, 1.35, -1.8); Toons.updateAll(cam2, true);
         const cw = stage.clientWidth, ch = stage.clientHeight; renderer.setSize(w, h, false); renderer.render(scene, cam2); const u = canvas.toDataURL('image/jpeg', 0.82);
         room.visible = false; if (cw && ch) renderer.setSize(cw, ch, false); snap = true; return u;
       } catch (e) { room.visible = false; return null; }
@@ -646,6 +646,6 @@ const Scene = (() => {
       } catch (e) { return null; }
     },
     setView(m, instant){ if (m !== mode){ mode = m; preset(); if (instant) snap = true; } },
-    snapshot(){ try { const pm = mode; mode = 'hall'; preset(); cam.aspect = 1.6; cam.position.copy(want.pos); target.copy(want.tgt); cam.fov = 46; cam.updateProjectionMatrix(); cam.lookAt(target); const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(960, 600, false); Toons.updateAll(cam); renderer.render(scene, cam); const u = canvas.toDataURL('image/jpeg', 0.8); renderer.setSize(w, h, false); cam.aspect = w / h; mode = pm; preset(); snap = true; return u; } catch (e) { return null; } },
+    snapshot(){ try { const pm = mode; mode = 'hall'; preset(); cam.aspect = 1.6; cam.position.copy(want.pos); target.copy(want.tgt); cam.fov = 46; cam.updateProjectionMatrix(); cam.lookAt(target); const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(960, 600, false); Toons.updateAll(cam, true); renderer.render(scene, cam); const u = canvas.toDataURL('image/jpeg', 0.8); renderer.setSize(w, h, false); cam.aspect = w / h; mode = pm; preset(); snap = true; return u; } catch (e) { return null; } },
   };
 })();

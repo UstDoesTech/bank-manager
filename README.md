@@ -60,7 +60,9 @@ npm run visual:update    # approve what the page looks like now (review the imag
 
 ## People
 
-The customers and staff are 2D cartoons in the 3D hall (`web/toons.js`). Each person's look comes from `appearance()` in the
+The customers and staff are papercraft cut-outs in the 3D hall (`web/toons.js`): chunky figures with big round heads,
+oval eyes, a white die-cut border round every piece and a faint paper grain, which flip like a page when they turn round
+or change direction. Each person's look comes from `appearance()` in the
 engine (skin, hair colour and style, beard, hat or headscarf, glasses, outfit and colours, skirt, build, height, a stick or a
 bag) and is drawn once, with canvas paths, into one small texture: a head for each expression (neutral, smile, frown,
 worried, blinking), front, back and side views of the head and body, an arm, a leg, and any long hair, skirt, bag or stick.

@@ -14,8 +14,9 @@
 // mesh of a dozen textured quads whose corners are recomputed each frame (one draw call, no 3D geometry).
 (function(){
   const T = window.THREE;
-  const S = 256;                         // texture pixels per metre
-  const OL = '#2b211c', LW = 0.011;      // outline colour and width (metres)
+  const S = 240;                         // texture pixels per metre
+  const OL = '#2b211c', LW = 0.012;      // outline colour and width (metres)
+  const BORDER = 5;                      // the white die-cut paper border round every piece, in texture pixels
   const all = new Set();
   let light = 1;
 
@@ -46,7 +47,7 @@
   function look(spec){
     const p = Object.assign({ sex:'M', age:38, build:1, skin:0xd9a98c, hair:0x3a2a1e, eye:'brown', outfit:'casual', top:0x3b62a8, legs:0x2a2f3a, sleeves:'long', shoes:0x231a14 }, spec);
     p.f = p.sex === 'F';
-    p.bw = [0.9, 1, 1.16][p.build == null ? 1 : p.build] * (p.f ? 0.94 : 1);
+    p.bw = [0.92, 1, 1.15][p.build == null ? 1 : p.build] * (p.f ? 0.95 : 1) * 1.14;
     p.old = p.age > 58; p.mid = p.age > 42;
     p.eyeC = { brown:0x5b3a22, dark:0x2a1a12, hazel:0x7a5a2a, green:0x4f7a3a, blue:0x3e6a9a, grey:0x6a7a84 }[p.eye] || 0x4a2f1f;
     p.jacket = ['suit', 'cardigan', 'hoodie', 'chef'].includes(p.outfit);
@@ -68,7 +69,7 @@
     x.bezierCurveTo(fw, FY - fh * 0.5, fw * jaw, FY - fh, 0, FY - fh);
     x.bezierCurveTo(-fw * jaw, FY - fh, -fw, FY - fh * 0.5, -fw, FY + 0.02); x.closePath();
   }
-  function neck(x, p){ poly(x, [[-0.043, -0.09], [0.043, -0.09], [0.04, 0.1], [-0.04, 0.1]]); ink(x, rgb(p.skin, 0.86)); }
+  function neck(x, p){ poly(x, [[-0.04, 0.035], [0.04, 0.035], [0.038, 0.1], [-0.038, 0.1]]); ink(x, rgb(p.skin, 0.86)); }
   function hairMass(x, p, back){
     // the hair behind the face (front view) or all of it (back view)
     const { fw, fh } = faceDims(p), H = rgb(p.hair), st = p.hairStyle;
@@ -106,16 +107,16 @@
     }
   }
   function eyes(x, p, f, shut){
+    // tall dark ovals with a shine, tinted by eye colour; closed or smiling eyes are arcs
     for (const s of [-1, 1]){
-      const cx = s * 0.038, cy = FY + 0.012;
-      if (shut){ curve(x, [cx - 0.02, cy], [cx, cy - 0.01], [cx + 0.02, cy], 0.008); continue; }
-      const squint = f === 'smile' ? 0.75 : 1;
-      ell(x, cx, cy, 0.021, 0.017 * squint); ink(x, '#fbf8f2', true, 0.007);
-      ell(x, cx + s * 0.001, cy - 0.001, 0.0115, 0.0115 * Math.min(1, squint * 1.1)); x.fillStyle = rgb(p.eyeC); x.fill();
-      ell(x, cx + s * 0.001, cy - 0.001, 0.006, 0.006); x.fillStyle = '#120c08'; x.fill();
-      ell(x, cx - 0.004, cy + 0.004, 0.003, 0.003); x.fillStyle = '#fff'; x.fill();
-      if (p.f) line(x, [[cx + s * 0.012, cy + 0.013], [cx + s * 0.024, cy + 0.018]], 0.005);      // a lash flick
-      if (p.old) curve(x, [cx - 0.016, cy - 0.022], [cx, cy - 0.028], [cx + 0.016, cy - 0.022], 0.004, rgb(p.skin, 0.7));
+      const cx = s * 0.035, cy = FY + 0.012;
+      if (shut){ curve(x, [cx - 0.014, cy - 0.002], [cx, cy - 0.012], [cx + 0.014, cy - 0.002], 0.008); continue; }
+      if (f === 'smile'){ curve(x, [cx - 0.014, cy - 0.006], [cx, cy + 0.014], [cx + 0.014, cy - 0.006], 0.009); continue; }
+      ell(x, cx, cy, 0.0125, 0.021); x.fillStyle = rgb(p.eyeC, 0.42); x.fill();
+      ell(x, cx, cy - 0.006, 0.008, 0.01); x.fillStyle = rgb(p.eyeC, 0.85); x.fill();
+      ell(x, cx - 0.004, cy + 0.009, 0.0045, 0.0065); x.fillStyle = '#fff'; x.fill();
+      if (p.f) for (const k of [0, 1]) line(x, [[cx + s * (0.009 + k * 0.004), cy + 0.017 - k * 0.004], [cx + s * (0.017 + k * 0.004), cy + 0.022 - k * 0.003]], 0.004);
+      if (p.old) curve(x, [cx - 0.013, cy - 0.025], [cx, cy - 0.03], [cx + 0.013, cy - 0.025], 0.004, rgb(p.skin, 0.7));
     }
   }
   function mouth(x, p, f){
@@ -202,7 +203,7 @@
   function headSide(x, p){
     const { fw, fh } = faceDims(p), sk = rgb(p.skin);
     if (p.hat === 'hijab'){ x.beginPath(); x.moveTo(-0.12, -0.09); x.quadraticCurveTo(-0.13, FY, -0.08, FY + fh * 0.9); x.bezierCurveTo(-0.02, FY + fh * 1.35, fw + 0.02, FY + fh * 1.2, fw - 0.01, FY + 0.03); x.lineTo(fw - 0.02, FY - fh); x.quadraticCurveTo(0.05, 0.0, 0.07, -0.09); x.closePath(); ink(x, rgb(p.hatCol || 0x22324f)); }
-    else { poly(x, [[-0.04, -0.09], [0.035, -0.09], [0.035, 0.1], [-0.04, 0.1]]); ink(x, rgb(p.skin, 0.86)); }
+    else { poly(x, [[-0.04, 0.035], [0.035, 0.035], [0.035, 0.1], [-0.04, 0.1]]); ink(x, rgb(p.skin, 0.86)); }
     if (!p.wrapped && p.hairStyle && !['bald', 'receding', 'curly'].includes(p.hairStyle)){
       const down = p.hairStyle === 'bob' ? FY - fh + 0.01 : p.hairStyle === 'long' ? FY - fh - 0.1 : FY - 0.03;
       x.beginPath(); x.moveTo(0.02, FY + 0.05); x.bezierCurveTo(0.0, FY + fh * 1.3, -0.13, FY + fh * 1.2, -0.12, FY - 0.01); x.lineTo(-0.11, down); x.lineTo(-0.02, down + 0.02); x.closePath(); ink(x, rgb(p.hair));
@@ -241,7 +242,10 @@
   }
 
   // ---------------------------------------------------------------- bodies (anchor: pelvis, 0.84 m up)
-  const PELVIS = 0.84, SHOULDER = 1.38, NECK = 1.36, ARM = 0.6, HS = 1.24;   // HS: cartoon heads, a quarter bigger than life
+  // Papercraft proportions: short legs, a stocky body and a big round head. The parts are drawn at life size and squashed
+// to these (LS legs, TS body, AS arms), the head scaled up by HS.
+const PELVIS = 0.6, SHOULDER = 1.04, NECK = 1.0, ARM = 0.43, HS = 1.72;
+  const LS = PELVIS / 0.84, TS = (SHOULDER - PELVIS) / 0.54, AS = ARM / 0.6;
   function torsoShape(x, p, side){
     const b = p.bw, f = p.f;
     if (side){ smooth(x, [[-0.1 * b, -0.12], [-0.11 * b, 0.1], [-0.1 * b, 0.4], [-0.08 * b, 0.56], [0.03, 0.58], [0.09 * b + (f ? 0.03 : 0), 0.44], [0.1 * b + (p.build === 2 ? 0.04 : 0), 0.2], [0.09 * b, -0.12]]); return; }
@@ -327,30 +331,53 @@
     add('head_blink', -0.25 * HS, 0.25 * HS, -0.1 * HS, 0.5 * HS, big(x => headFront(x, p, 'neutral', true)));
     add('head_back', -0.25 * HS, 0.25 * HS, -0.1 * HS, 0.5 * HS, big(x => headBack(x, p)));
     add('head_side', -0.17 * HS, 0.17 * HS, -0.1 * HS, 0.5 * HS, big(x => headSide(x, p)));
-    add('torso_front', -0.3 * b, 0.3 * b, -0.13, 0.64, x => torso(x, p, 'front'));
-    add('torso_back', -0.3 * b, 0.3 * b, -0.13, 0.64, x => torso(x, p, 'back'));
-    add('torso_side', -0.28 * b, 0.22 * b, -0.13, 0.64, x => torso(x, p, 'side'));
-    add('leg_front', -0.085, 0.085, -0.87, 0.05, x => leg(x, p, false));
-    add('leg_side', -0.075, 0.13, -0.87, 0.05, x => leg(x, p, true));
-    add('arm', -0.07, 0.07, -0.64, 0.05, x => arm(x, p));
-    const hb = back => x => { x.scale(HS, HS); hairBehind(x, p, back); };
-    if (p.hairBack){ add('hairB_front', -0.27 * HS, 0.27 * HS, -0.42 * HS, 0.44 * HS, hb(false)); add('hairB_back', -0.27 * HS, 0.27 * HS, -0.42 * HS, 0.44 * HS, hb(true)); }
-    else if (p.hairStyle === 'ponytail' && !p.wrapped) add('hairB_back', -0.27 * HS, 0.27 * HS, -0.42 * HS, 0.44 * HS, hb(true));
-    if (p.skirt){ add('skirt_front', -0.3 * b, 0.3 * b, -0.44, 0.1, x => skirt(x, p, false)); add('skirt_side', -0.22 * b, 0.22 * b, -0.44, 0.1, x => skirt(x, p, true)); }
+    const sq = (k, fn) => x => { x.scale(1, k); fn(x); };
+    add('torso_front', -0.3 * b, 0.3 * b, -0.13 * TS, 0.64 * TS, sq(TS, x => torso(x, p, 'front')));
+    add('torso_back', -0.3 * b, 0.3 * b, -0.13 * TS, 0.64 * TS, sq(TS, x => torso(x, p, 'back')));
+    add('torso_side', -0.28 * b, 0.22 * b, -0.13 * TS, 0.64 * TS, sq(TS, x => torso(x, p, 'side')));
+    add('leg_front', -0.095, 0.095, -0.87 * LS, 0.05 * LS, sq(LS, x => leg(x, p, false)));
+    add('leg_side', -0.08, 0.14, -0.87 * LS, 0.05 * LS, sq(LS, x => leg(x, p, true)));
+    add('arm', -0.075, 0.075, -0.64 * AS, 0.05 * AS, sq(AS, x => arm(x, p)));
+    const hb = back => x => { x.scale(HS, HS * 0.72); hairBehind(x, p, back); };
+    if (p.hairBack){ add('hairB_front', -0.27 * HS, 0.27 * HS, -0.42 * HS * 0.72, 0.44 * HS * 0.72, hb(false)); add('hairB_back', -0.27 * HS, 0.27 * HS, -0.42 * HS * 0.72, 0.44 * HS * 0.72, hb(true)); }
+    else if (p.hairStyle === 'ponytail' && !p.wrapped) add('hairB_back', -0.27 * HS, 0.27 * HS, -0.42 * HS * 0.72, 0.44 * HS * 0.72, hb(true));
+    if (p.skirt){ add('skirt_front', -0.3 * b, 0.3 * b, -0.44 * LS, 0.1 * LS, sq(LS, x => skirt(x, p, false))); add('skirt_side', -0.22 * b, 0.22 * b, -0.44 * LS, 0.1 * LS, sq(LS, x => skirt(x, p, true))); }
     if (p.bag === 1) add('bag', -0.12, 0.12, -0.26, 0.05, x => bag(x, p));
-    if (p.stick) add('stick', -0.08, 0.03, -0.86, 0.07, x => stick(x));
-    // shelf-pack into a 1024-wide canvas
-    const W = 1024, pad = 3; let cx = 0, cy = 0, row = 0;
+    const hand = SHOULDER - ARM;
+    if (p.stick) add('stick', -0.08, 0.03, -hand - 0.02, 0.07, sq(hand / 0.84, x => stick(x)));
+    // every drawing gets a white paper border: grow its rectangle by the border, draw it alone, then lay a dilated white
+    // silhouette (with a faint grey edge) under it, and a little paper grain over the whole piece
+    const e = (BORDER + 2) / S;
+    for (const c of cells){ c.x0 -= e; c.x1 += e; c.y0 -= e; c.y1 += e; }
+    const W = 1024, pad = 2; let cx = 0, cy = 0, row = 0;
     for (const c of cells){ const w = Math.ceil((c.x1 - c.x0) * S) + pad * 2, h = Math.ceil((c.y1 - c.y0) * S) + pad * 2; if (cx + w > W){ cx = 0; cy += row; row = 0; } c.px = cx + pad; c.py = cy + pad; c.pw = w - pad * 2; c.ph = h - pad * 2; cx += w; row = Math.max(row, h); }
     const H = Math.pow(2, Math.ceil(Math.log2(cy + row)));
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
-    const map = {};
+    const map = {}, grain = paperGrain();
     for (const c of cells){
-      x.save(); x.beginPath(); x.rect(c.px - 1, c.py - 1, c.pw + 2, c.ph + 2); x.clip();
-      x.setTransform(S, 0, 0, -S, c.px - c.x0 * S, c.py + c.y1 * S); c.draw(x); x.restore();
+      const t = document.createElement('canvas'); t.width = c.pw; t.height = c.ph; const tx = t.getContext('2d');
+      tx.setTransform(S, 0, 0, -S, -c.x0 * S, c.y1 * S); c.draw(tx);
+      tx.setTransform(1, 0, 0, 1, 0, 0); tx.globalCompositeOperation = 'source-atop'; tx.globalAlpha = 0.5; tx.fillStyle = tx.createPattern(grain, 'repeat'); tx.fillRect(0, 0, c.pw, c.ph);
+      const sil = (r, col) => { const o = document.createElement('canvas'); o.width = c.pw; o.height = c.ph; const ox = o.getContext('2d');
+        for (let k = 0; k < 16; k++){ const a = k / 16 * Math.PI * 2; ox.drawImage(t, Math.cos(a) * r, Math.sin(a) * r); }
+        ox.drawImage(t, 0, 0); ox.globalCompositeOperation = 'source-in'; ox.fillStyle = col; ox.fillRect(0, 0, c.pw, c.ph); return o; };
+      x.drawImage(sil(BORDER + 1.2, 'rgba(120,110,100,1)'), c.px, c.py);
+      x.drawImage(sil(BORDER, '#fbf8f1'), c.px, c.py);
+      x.drawImage(t, c.px, c.py);
       map[c.name] = { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, u0: c.px / W, u1: (c.px + c.pw) / W, v0: 1 - (c.py + c.ph) / H, v1: 1 - c.py / H };
     }
     return { canvas: cv, map };
+  }
+
+  let grainC = null;
+  function paperGrain(){
+    if (grainC) return grainC;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), img = x.createImageData(128, 128);
+    let sd = 9; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 128 * 128; i++){ const v = 235 + r() * 20 - (r() < 0.04 ? 25 : 0); img.data[i * 4] = img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v - 6; img.data[i * 4 + 3] = 40; }
+    x.putImageData(img, 0, 0);
+    for (let i = 0; i < 60; i++){ x.strokeStyle = `rgba(90,80,70,${0.05 + r() * 0.06})`; x.lineWidth = 0.6; x.beginPath(); const px = r() * 128, py = r() * 128, a = r() * 6.28; x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 8, py + Math.sin(a) * 8); x.stroke(); }
+    return (grainC = c);
   }
 
   // ---------------------------------------------------------------- the person
@@ -394,7 +421,7 @@
       C[(q * 4 + k) * 3] = C[(q * 4 + k) * 3 + 1] = C[(q * 4 + k) * 3 + 2] = shade;
     }
   }
-  function update(g, camera){
+  function update(g, camera, instant){
     const u = g.userData, m = u.map, b = u.b, p = u.p, geo = u.mesh.geometry;
     const P = geo.attributes.position.array, U = geo.attributes.uv.array, C = geo.attributes.color.array;
     g.getWorldPosition(tmpW); camera.getWorldPosition(tmpC);
@@ -404,8 +431,16 @@
     // which drawings: the angle between where they face and where the camera is. Someone seen from behind, or walking to
     // the left of the picture, is the same drawing mirrored.
     let rel = r - cy; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-    const view = Math.abs(rel) < Math.PI * 0.3 ? 'front' : Math.abs(rel) > Math.PI * 0.7 ? 'back' : 'side';
-    u.card.scale.x = (view === 'side' ? rel < 0 : view === 'back') ? -1 : 1;
+    const hy = u.shownView === 'side' ? -0.06 : 0.06, ar = Math.abs(rel);      // a little hysteresis at the boundaries
+    const want = ar < Math.PI * 0.3 + (u.shownView === 'front' ? 0.06 : u.shownView ? -0.06 : 0) ? 'front' : ar > Math.PI * 0.7 - (u.shownView === 'back' ? 0.06 : u.shownView ? -0.06 : 0) ? 'back' : 'side';
+    const mt = (want === 'side' ? rel < 0 : want === 'back') ? -1 : 1, key = want + mt;
+    // a change of drawing is a paper flip: the cut-out narrows to its edge, swaps, and opens out again
+    const now = performance.now(), dt = Math.min(0.05, (now - (u.tPrev || now)) / 1000); u.tPrev = now;
+    if (u.shownKey == null || instant){ u.shownKey = key; u.shownView = want; u.sx = mt; }
+    else if (key !== u.shownKey){ const k = Math.abs(u.sx) - dt * 8; if (k <= 0.02){ u.shownKey = key; u.shownView = want; u.sx = mt * 0.02; } else u.sx = Math.sign(u.sx) * k; }
+    else if (Math.abs(u.sx) < 1) u.sx = mt * Math.min(1, Math.abs(u.sx) + dt * 8);
+    u.card.scale.x = u.sx;
+    const view = u.shownView;
     P.fill(0);
     let q = 0; const skip = () => { q++; };
     const swing = [b.legR.rotation.x, b.legL.rotation.x], knee = [b.kneeR.rotation.x, b.kneeL.rotation.x];
@@ -449,13 +484,13 @@
   }
   function face(g, f){ g.userData.face = FACES.includes(f) ? f : 'neutral'; }
   function blink(g, on){ g.userData.shut = !!on; }
-  function updateAll(camera){ for (const g of all){ if (!g.parent){ all.delete(g); continue; } if (g.visible) update(g, camera); } }
+  function updateAll(camera, instant){ for (const g of all){ if (!g.parent){ all.delete(g); continue; } if (g.visible) update(g, camera, instant); } }
 
   // ---------------------------------------------------------------- ID photo
   function portrait(spec, w = 160, h = 200){
     const p = look(spec), cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const x = cv.getContext('2d');
     x.fillStyle = '#a9bccd'; x.fillRect(0, 0, cv.width, cv.height);
-    const k = cv.height * 1.32, nx = cv.width / 2, ny = cv.height * 0.84;
+    const k = cv.height * 1.15, nx = cv.width / 2, ny = cv.height * 0.74;
     x.save(); x.setTransform(k, 0, 0, -k, nx, ny + (SHOULDER + 0.02 - PELVIS) * k * 0 + 0); x.translate(0, -(NECK - PELVIS) + 0.045); torso(x, p, 'front'); x.restore();
     x.save(); x.setTransform(k * HS, 0, 0, -k * HS, nx, ny); if (p.hairBack) hairBehind(x, p, false); x.restore();
     x.save(); x.setTransform(k * HS, 0, 0, -k * HS, nx, ny); headFront(x, p, 'neutral', false); x.restore();
