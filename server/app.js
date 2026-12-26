@@ -1,5 +1,5 @@
 'use strict';
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const Fastify = require('fastify');
 const config = require('./config');
 const { createPool, migrate } = require('./db');
@@ -12,6 +12,15 @@ const ROOT = path.join(__dirname, '..'), PAGE = path.join(ROOT, 'Bank Manager.ht
 // The page is a thin shell: the engine, the stylesheet and the page scripts are separate files. Only these are served.
 const ASSETS = { '/engine/engine.js': 'engine/engine.js' };
 for (const f of fs.readdirSync(path.join(ROOT, 'web'))) if (/^[\w-]+\.(js|css)$/.test(f)) ASSETS['/web/' + f] = 'web/' + f;
+
+// Assets go out with an ETag so a returning player revalidates instead of downloading again (web/models.js is about 2 MB).
+const cache = new Map();
+function asset(rel){
+  const p = path.join(ROOT, rel), key = fs.statSync(p).mtimeMs;
+  let a = cache.get(p);
+  if (!a || a.key !== key){ const body = fs.readFileSync(p); a = { key, body, tag: '"' + crypto.createHash('sha1').update(body).digest('base64url').slice(0, 22) + '"' }; cache.set(p, a); }
+  return a;
+}
 
 // Builds the server. Tests pass their own pool and config; index.js passes the real ones.
 async function build({ pool, cfg = config, logger = true, mailer } = {}) {
@@ -45,7 +54,12 @@ async function build({ pool, cfg = config, logger = true, mailer } = {}) {
 
   app.get('/healthz', async () => { await db.query('SELECT 1'); return { ok: true, engine: host.version }; });
   app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(fs.readFileSync(PAGE)));
-  for (const [url, rel] of Object.entries(ASSETS)) app.get(url, async (req, reply) => reply.type(rel.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8').header('cache-control', 'no-cache').send(fs.readFileSync(path.join(ROOT, rel))));
+  for (const [url, rel] of Object.entries(ASSETS)) app.get(url, async (req, reply) => {
+    const a = asset(rel);
+    reply.header('cache-control', 'no-cache').header('etag', a.tag);
+    if (req.headers['if-none-match'] === a.tag) return reply.code(304).send();
+    return reply.type(rel.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8').send(a.body);
+  });
 
   app.addHook('onClose', async () => { if (!pool) await db.end(); });
   return { app, pool: db, host };

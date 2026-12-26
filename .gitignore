@@ -1,3 +1,5 @@
 node_modules
 .env
 shots/
+blender/out/
+__pycache__/

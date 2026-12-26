@@ -10,6 +10,7 @@ server records games to Postgres as a working banking system. The design is in
 | --- | --- |
 | `engine/engine.js` | The game engine: no DOM, deterministic, double-entry ledger. The single source of truth. |
 | `Bank Manager.html`, `web/` | The playable page: a small HTML shell, one stylesheet and the page scripts (`scene.js` the 3D hall, `ui.js` and `screens.js` the screens, `online.js` the optional server link). It loads `engine/engine.js` directly, so there is nothing to build. To play offline, keep the `web/` and `engine/` folders next to the HTML file. |
+| `blender/`, `web/models.js` | The 3D hall, its furniture and the parts people are made from, modelled in Blender by script. `npm run models` builds them and packs them into `web/models.js`. |
 | `server/` | Fastify game server: accounts, the command API, the replay checker. |
 | `db/migrations/` | Postgres schema, applied automatically on server start. |
 | `tools/`, `test/` | Headless bots and harness, golden snapshots, server and browser tests. |
@@ -55,6 +56,30 @@ npm run visual           # screenshots of every screen compared with the approve
 npm run visual:update    # approve what the page looks like now (review the images before committing them)
 ```
 
+
+## 3D models
+
+The hall, the front of the hall, the wealth lounge, the upgrade furniture and the boardroom are modelled in Blender, and so
+are the parts the customers and staff are made from (heads, hair, clothes, bags and sticks), the coins, the gilts and the
+loan town. Everything is built by Python scripts, so the models are reviewed and changed like any other code:
+
+| File | What it makes |
+| --- | --- |
+| `blender/hall.py` | The rooms and furniture, one mesh per material per area, with ambient occlusion baked into a second texture set. Live parts are separate, named nodes: the boards, posters, windows and screens the game draws on, the vault door and wheel, the clock hands. |
+| `blender/parts.py` | A library of parts, `P_head`, `P_torso`, `P_capShort` and so on, each in the same place and orientation as the three.js shape it replaces in `scene.js`, so every position and animation still applies. |
+| `blender/textures.py`, `blender/lib.py` | Tileable textures (marble floor, plaster, wood, felt, the rug) and the modelling helpers. Everything is modelled in three.js units (metres, Y up) so the numbers match `scene.js`. |
+| `tools/models.mjs` | Runs both scripts with Blender as a Python module, compresses the two glTF files (meshopt, quantised) and writes them base64-encoded into `web/models.js`, so the page still runs from a file with no server. |
+
+```
+pip install bpy==5.3.1            # Blender 5.3 as a Python module (Python 3.13)
+BLENDER_PY=python npm run models  # about 7 minutes on two cores, most of it baking the occlusion; AO_SIZE=1024 for a quick look
+npm run models -- --pack          # repack blender/out/*.glb without running Blender
+```
+
+The `models` workflow does the same on GitHub whenever `blender/` changes and commits `web/models.js` back to the branch.
+The page parses the models a moment after it opens; until then (or if WebGL or WebAssembly is missing) the hall that
+`scene.js` draws for itself stands in, so the game never waits for them. `web/gltf-loader.js` and `web/meshopt-decoder.js`
+are three.js r128's own loader and decoder, kept beside the page so the models need no extra CDN.
 
 ## How a game is recorded
 

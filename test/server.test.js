@@ -634,9 +634,12 @@ test('players: games played as a guest move to the account on sign-in, and survi
 test('web: the page is served, health check works, and form posts are refused', async () => {
   const page = await app.inject({ method: 'GET', url: '/' });
   assert.strictEqual(page.statusCode, 200); assert(page.body.includes('<title>Bank Manager</title>'));
-  for (const [url, text] of [['/engine/engine.js', 'Counting House'], ['/web/scene.js', 'const Scene'], ['/web/ui.js', 'UI'], ['/web/screens.js', 'teamScreen'], ['/web/online.js', 'Remote'], ['/web/style.css', '#stage']]) {
+  for (const [url, text] of [['/engine/engine.js', 'Counting House'], ['/web/scene.js', 'const Scene'], ['/web/ui.js', 'UI'], ['/web/screens.js', 'teamScreen'], ['/web/online.js', 'Remote'], ['/web/style.css', '#stage'], ['/web/models.js', 'BANK_MODELS'], ['/web/gltf-loader.js', 'GLTFLoader'], ['/web/meshopt-decoder.js', 'MeshoptDecoder']]) {
     const r = await app.inject({ method: 'GET', url }); assert.strictEqual(r.statusCode, 200, url); assert(r.body.includes(text), url);
   }
+  const m = await app.inject({ method: 'GET', url: '/web/models.js' });
+  assert(m.headers.etag, 'assets carry an ETag');
+  assert.strictEqual((await app.inject({ method: 'GET', url: '/web/models.js', headers: { 'if-none-match': m.headers.etag } })).statusCode, 304, 'and a returning player revalidates instead of downloading the models again');
   assert.strictEqual((await app.inject({ method: 'GET', url: '/server/app.js' })).statusCode, 404, 'only the page files are served');
   assert.strictEqual((await call('GET', '/healthz')).json.ok, true);
   const form = await app.inject({ method: 'POST', url: '/api/login', payload: 'email=a&password=b', headers: { 'content-type': 'application/x-www-form-urlencoded' } });

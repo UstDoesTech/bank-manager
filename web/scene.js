@@ -18,11 +18,13 @@ const Scene = (() => {
   const target = new T.Vector3(0, 1.0, -1.5);
 
   const lin = h => new T.Color(h).convertSRGBToLinear();
+  let modelOn = false;      // true once the Blender hall has replaced the drawn one
   const M = (color, o = {}) => { if (o.emissive != null) o.emissive = lin(o.emissive); return new T.MeshStandardMaterial(Object.assign({ roughness:0.8, metalness:0 }, o, { color: lin(color) })); };
   const brass = M(0xc99a3e, { roughness:0.35, metalness:0.55, emissive:0x2a1c05 });
   const steel = M(0x8c9e98, { roughness:0.4, metalness:0.5 });
   const walnut = M(0x3b2a1f, { roughness:0.6 });
-  const mesh = (g, m, x = 0, y = 0, z = 0, cast = true) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; scene.add(o); return o; };
+  // Everything these helpers make is the drawn hall: it stands in until the Blender models (web/models.js) are parsed, then hides.
+  const mesh = (g, m, x = 0, y = 0, z = 0, cast = true) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; o.userData.legacy = true; scene.add(o); return o; };
 
   // floor
   const fc = document.createElement('canvas'); fc.width = fc.height = 256; const fx = fc.getContext('2d');
@@ -34,18 +36,18 @@ const Scene = (() => {
   const rugEdge = mesh(new T.PlaneGeometry(2.7, 9.2), brass, 0, 0.005, 3.2, false); rugEdge.rotation.x = -Math.PI / 2;
 
   // back wall
-  const wallMat = M(0x15372f);
+  const wallMat = M(0x15372f), wallMats = [wallMat];
   mesh(new T.BoxGeometry(32, 10, 0.4), wallMat, 0, 5, -6.2, false);
   mesh(new T.BoxGeometry(32, 1.3, 0.12), M(0x0e2823), 0, 0.65, -5.95, false);
   mesh(new T.BoxGeometry(32, 0.08, 0.16), brass, 0, 1.32, -5.93, false);
   mesh(new T.BoxGeometry(32, 0.12, 0.2), brass, 0, 6.6, -5.93, false);
 
   // vault
-  const vault = new T.Group(); vault.position.set(0, 2.55, -5.85); scene.add(vault);
+  const vault = new T.Group(); vault.position.set(0, 2.55, -5.85); vault.userData.legacy = true; scene.add(vault);
   const ring = new T.Mesh(new T.TorusGeometry(2.0, 0.22, 12, 48), brass); vault.add(ring);
-  const doorPivot = new T.Group(); doorPivot.position.x = -1.85; vault.add(doorPivot);
+  let doorPivot = new T.Group(); doorPivot.position.x = -1.85; vault.add(doorPivot);
   const door = new T.Mesh(new T.CylinderGeometry(1.84, 1.84, 0.34, 48), steel); door.rotation.x = Math.PI / 2; door.position.set(1.85, 0, 0.12); door.castShadow = true; doorPivot.add(door);
-  const wheel = new T.Group(); wheel.position.set(1.85, 0, 0.36); doorPivot.add(wheel);
+  let wheel = new T.Group(); wheel.position.set(1.85, 0, 0.36); doorPivot.add(wheel);
   wheel.add(new T.Mesh(new T.TorusGeometry(0.62, 0.07, 8, 28), brass));
   for (let i = 0; i < 3; i++){ const s = new T.Mesh(new T.BoxGeometry(1.24, 0.08, 0.08), brass); s.rotation.z = i * Math.PI / 3; wheel.add(s); }
   wheel.add(new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.14, 16), brass).rotateX(Math.PI / 2));
@@ -113,7 +115,7 @@ const Scene = (() => {
 
   // front of the hall (only seen through the teller window)
   const front = new T.Group(); front.visible = false; scene.add(front);
-  const fmesh = (g, m, x, y, z, cast) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = !!cast; o.receiveShadow = true; front.add(o); return o; };
+  const fmesh = (g, m, x, y, z, cast) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = !!cast; o.receiveShadow = true; o.userData.legacy = true; front.add(o); return o; };
   fmesh(new T.BoxGeometry(26, 9, 0.3), wallMat, 0, 4.5, 7.85);
   fmesh(new T.BoxGeometry(26, 1.1, 0.1), M(0x0e2823), 0, 0.55, 7.66);
   fmesh(new T.BoxGeometry(26, 0.07, 0.12), brass, 0, 1.12, 7.65);
@@ -142,8 +144,8 @@ const Scene = (() => {
     if (wthr === 'rain'){ c.strokeStyle = 'rgba(205,225,240,.75)'; c.lineWidth = 2; const o = (tick || 0) * 0.45; c.beginPath(); for (let i = 0; i < 46; i++){ const x = (i * 29) % W, y = ((i * 71) + o) % H; c.moveTo(x, y); c.lineTo(x - 5, y + 24); } c.stroke(); }
     if (wthr === 'snow'){ c.fillStyle = 'rgba(255,255,255,.95)'; const o = (tick || 0) * 0.05; for (let i = 0; i < 40; i++){ const x = ((i * 47) + Math.sin(o * 0.05 + i) * 10 + W) % W, y = ((i * 83) + o * (1 + (i % 3) * 0.4)) % H; c.beginPath(); c.arc(x, y, 2 + (i % 3), 0, 7); c.fill(); } }
     c.restore();
-    c.strokeStyle = '#c99a3e'; c.lineWidth = 12; c.beginPath(); c.moveTo(12, H - 8); c.lineTo(12, 128); c.arc(W / 2, 128, W / 2 - 12, Math.PI, 0); c.lineTo(W - 12, H - 8); c.closePath(); c.stroke();
-    c.lineWidth = 6; c.beginPath(); c.moveTo(W / 2, 20); c.lineTo(W / 2, H - 8); c.moveTo(12, 300); c.lineTo(W - 12, 300); c.moveTo(12, 128); c.lineTo(W - 12, 128); c.stroke();
+    if (!modelOn){ c.strokeStyle = '#c99a3e'; c.lineWidth = 12; c.beginPath(); c.moveTo(12, H - 8); c.lineTo(12, 128); c.arc(W / 2, 128, W / 2 - 12, Math.PI, 0); c.lineTo(W - 12, H - 8); c.closePath(); c.stroke();
+    c.lineWidth = 6; c.beginPath(); c.moveTo(W / 2, 20); c.lineTo(W / 2, H - 8); c.moveTo(12, 300); c.lineTo(W - 12, 300); c.moveTo(12, 128); c.lineTo(W - 12, 128); c.stroke(); }
     wtex.needsUpdate = true;
     const sky = new T.Color(SK[1]); outside.color.copy(sky);
   }
@@ -156,11 +158,11 @@ const Scene = (() => {
   fmesh(new T.BoxGeometry(1.64, 0.1, 0.1), brass, DX, 2.78, 7.6);
   for (const x of [-0.12, 0.12]) fmesh(new T.CylinderGeometry(0.018, 0.018, 0.5, 8), brass, DX + x, 1.15, 7.55);
   // clock
-  const clock = new T.Group(); clock.position.set(0, 4.45, 7.62); clock.rotation.y = Math.PI; front.add(clock);
+  const clock = new T.Group(); clock.position.set(0, 4.45, 7.62); clock.rotation.y = Math.PI; clock.userData.legacy = true; front.add(clock);
   const cf = new T.Mesh(new T.CylinderGeometry(0.48, 0.48, 0.06, 40), M(0xf3efe2, { roughness:0.6 })); cf.rotation.x = Math.PI / 2; clock.add(cf);
   const cr = new T.Mesh(new T.TorusGeometry(0.5, 0.045, 8, 40), brass); clock.add(cr);
   for (let i = 0; i < 12; i++){ const tk = new T.Mesh(new T.BoxGeometry(0.02, i % 3 ? 0.05 : 0.09, 0.01), M(0x1c1410)); const a = i / 12 * Math.PI * 2; tk.position.set(Math.sin(a) * 0.4, Math.cos(a) * 0.4, 0.04); tk.rotation.z = -a; clock.add(tk); }
-  const minute = new T.Group(), hour = new T.Group(); minute.position.z = hour.position.z = 0.05; clock.add(minute, hour);
+  let minute = new T.Group(), hour = new T.Group(); minute.position.z = hour.position.z = 0.05; clock.add(minute, hour);
   const mh = new T.Mesh(new T.BoxGeometry(0.02, 0.34, 0.01), M(0x1c1410)); mh.position.y = 0.15; minute.add(mh);
   const hh = new T.Mesh(new T.BoxGeometry(0.035, 0.22, 0.01), M(0x1c1410)); hh.position.y = 0.09; hour.add(hh);
   // posters with live rates
@@ -194,7 +196,7 @@ const Scene = (() => {
   for (const sx of [-1, 1]){ let prev = null; for (let z = 0.0; z <= 5.5; z += 1.37){ const x = sx * 0.98; mesh(new T.CylinderGeometry(0.025, 0.025, 0.92, 8), brass, x, 0.46, z); mesh(new T.CylinderGeometry(0.13, 0.15, 0.04, 16), brass, x, 0.02, z); mesh(new T.SphereGeometry(0.045, 10, 8), brass, x, 0.94, z); if (prev != null){ const r = mesh(new T.CylinderGeometry(0.02, 0.02, 1.37, 6), rope, x, 0.84, (z + prev) / 2, false); r.rotation.x = Math.PI / 2; } prev = z; } }
 
   // coins & gilts
-  const COINS = 288, coinG = new T.CylinderGeometry(0.14, 0.14, 0.05, 14);
+  const COINS = 288; let coinG = new T.CylinderGeometry(0.14, 0.14, 0.05, 14);
   const coins = new T.InstancedMesh(coinG, M(0xd9a83e, { roughness:0.3, metalness:0.6, emissive:0x3a2604 }), COINS);
   coins.castShadow = true; scene.add(coins);
   const dm = new T.Object3D();
@@ -209,18 +211,19 @@ const Scene = (() => {
   const slots = []; for (let r = 0; r < 7; r++) for (let c = 0; c < 8; c++) slots.push({ x: -7.62 + c * 0.44, z: -3.6 + r * 0.5, used:null });
   const town = new Map();
   const houseWall = M(0xe8e1cf), legacyWall = M(0x9fb0a8), shopWall = M(0xcfd9e6), roofG = new T.ConeGeometry(0.26, 0.2, 4), wallG = new T.BoxGeometry(0.32, 0.24, 0.32);
+  const TG = { houseWall: wallG, houseRoof: roofG, shopWall: new T.BoxGeometry(0.42, 0.3, 0.34), awning: new T.BoxGeometry(0.44, 0.04, 0.12), carBody: new T.BoxGeometry(0.34, 0.1, 0.18), carCabin: new T.BoxGeometry(0.18, 0.08, 0.16) };
   const roofs = { current: M(0x8a3b2e), plan: M(0xd99b2b), arrears: M(0xe0352a), legacy: M(0x5d6e68) };
   function makeBuilding(kind, status){
     const g = new T.Group();
     if (kind === 'mortgage' || kind === 'legacy'){
-      const w = new T.Mesh(wallG, kind === 'legacy' ? legacyWall : houseWall); w.position.y = 0.12; w.castShadow = true; g.add(w);
-      const r = new T.Mesh(roofG, kind === 'legacy' ? roofs.legacy : roofs[status] || roofs.current); r.position.y = 0.34; r.rotation.y = Math.PI / 4; r.castShadow = true; g.add(r); g.userData.roof = r;
+      const w = new T.Mesh(TG.houseWall, kind === 'legacy' ? legacyWall : houseWall); w.position.y = 0.12; w.castShadow = true; g.add(w);
+      const r = new T.Mesh(TG.houseRoof, kind === 'legacy' ? roofs.legacy : roofs[status] || roofs.current); r.position.y = 0.34; r.rotation.y = Math.PI / 4; r.castShadow = true; g.add(r); g.userData.roof = r;
     } else if (kind === 'business'){
-      const w = new T.Mesh(new T.BoxGeometry(0.42, 0.3, 0.34), shopWall); w.position.y = 0.15; w.castShadow = true; g.add(w);
-      const a = new T.Mesh(new T.BoxGeometry(0.44, 0.04, 0.12), roofs[status] || roofs.current); a.position.set(0, 0.22, 0.2); g.add(a); g.userData.roof = a;
+      const w = new T.Mesh(TG.shopWall, shopWall); w.position.y = 0.15; w.castShadow = true; g.add(w);
+      const a = new T.Mesh(TG.awning, roofs[status] || roofs.current); a.position.set(0, 0.22, 0.2); g.add(a); g.userData.roof = a;
     } else {
-      const b = new T.Mesh(new T.BoxGeometry(0.34, 0.1, 0.18), M([0x3b62a8, 0x2c8a5a, 0xd9ab4f, 0xb84a5a][Math.floor(Math.random() * 4)])); b.position.y = 0.08; b.castShadow = true; g.add(b);
-      const t = new T.Mesh(new T.BoxGeometry(0.18, 0.08, 0.16), M(0x223)); t.position.set(-0.02, 0.17, 0); g.add(t);
+      const b = new T.Mesh(TG.carBody, M([0x3b62a8, 0x2c8a5a, 0xd9ab4f, 0xb84a5a][Math.floor(Math.random() * 4)])); b.position.y = 0.08; b.castShadow = true; g.add(b);
+      const t = new T.Mesh(TG.carCabin, M(0x223)); t.position.set(-0.02, 0.17, 0); g.add(t);
       g.userData.roof = b;
     }
     g.userData.kind = kind;
@@ -300,7 +303,7 @@ const Scene = (() => {
     const pk = a => a[Math.floor(rnd() * a.length)];
     const skinHex = A ? A.skin : SKIN[Math.floor(h * 131) % SKIN.length], skin = mat(skinHex, 0.6);
     const top = mat(staff ? 0x22324f : A ? A.top : CLOTHES[Math.floor(h * 997) % CLOTHES.length]), legs = mat(staff ? 0x1b2433 : A ? A.legs : pk(TROUSERS)), shoeM = mat(0x1a1410, 0.5);
-    const grey = A ? A.hair >= 0x8e8a84 && [0xb9b2a5, 0xdcd8d0, 0x8e8a84, 0xf0ede6].includes(A.hair) : age > 62 || (age > 48 && rnd() < 0.35), hairHex = A ? A.hair : grey ? pk(HAIR_O) : pk(HAIR_Y), hair = mat(hairHex, 0.85);
+    const grey = A ? A.hair >= 0x8e8a84 && [0xb9b2a5, 0xdcd8d0, 0x8e8a84, 0xf0ede6].includes(A.hair) : age > 62 || (age > 48 && rnd() < 0.35), hairHex = A ? A.hair : grey ? pk(HAIR_O) : pk(HAIR_Y), hair = mat(hairHex, 0.85); hair.side = T.DoubleSide;
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const legP = [];
     for (const sx of [-0.095, 0.095]){ const p = new T.Group(); p.position.set(sx, 0.86, 0); const l = new T.Mesh(G.leg, legs); l.position.y = -0.41; l.castShadow = true; p.add(l); const sh = new T.Mesh(G.shoe, shoeM); sh.position.set(0, -0.82, 0.04); sh.castShadow = true; p.add(sh); body.add(p); legP.push(p); }
@@ -359,11 +362,11 @@ const Scene = (() => {
   // staff that come with upgrades: a credit analyst at a side desk, and a greeter inside the door once the branch is refurbished
   const analystP = makePerson({ hue:0.37, staff:true, age:34 }); analystP.position.set(-6.1, 0, 1.1); analystP.rotation.y = 0.35; analystP.visible = false;
   const greeterP = makePerson({ hue:0.71, staff:true, age:29 }); greeterP.position.set(-2.1, 0, 5.4); greeterP.rotation.y = -0.45; greeterP.visible = false;
-  const anDesk = mesh(new T.BoxGeometry(1.5, 0.78, 0.7), walnut, -6.1, 0.39, 1.75); anDesk.visible = false;
-  const anScreen = mesh(new T.BoxGeometry(0.5, 0.34, 0.04), screenMat, -6.1, 1.0, 1.9); anScreen.visible = false;
+  let anDesk = mesh(new T.BoxGeometry(1.5, 0.78, 0.7), walnut, -6.1, 0.39, 1.75); anDesk.visible = false;
+  let anScreen = mesh(new T.BoxGeometry(0.5, 0.34, 0.04), screenMat, -6.1, 1.0, 1.9); anScreen.visible = false;
   // app: a phone stand on the counter and a QR sign
-  const appStand = mesh(new T.BoxGeometry(0.34, 0.5, 0.05), M(0x111a18), 5.2, 1.4, -1.6); appStand.visible = false;
-  const appFace = mesh(new T.PlaneGeometry(0.28, 0.42), M(0xffffff, { emissive:0x2a8a6a, emissiveIntensity:0.9 }), 5.2, 1.4, -1.57); appFace.visible = false;
+  let appStand = mesh(new T.BoxGeometry(0.34, 0.5, 0.05), M(0x111a18), 5.2, 1.4, -1.6); appStand.visible = false;
+  let appFace = mesh(new T.PlaneGeometry(0.28, 0.42), M(0xffffff, { emissive:0x2a8a6a, emissiveIntensity:0.9 }), 5.2, 1.4, -1.57); appFace.visible = false;
   // Card ids restart at 1 in every game, so a person is identified by the card and who it describes, not the id alone.
   const pkey = c => c.id + ':' + c.who.hue + ':' + c.who.age + ':' + c.who.name;
   const QUEUE = [[0, -0.98], [0.34, 0.62], [-0.3, 1.78], [0.3, 2.9], [-0.24, 4.0], [0.2, 5.1]];
@@ -373,7 +376,7 @@ const Scene = (() => {
 
   // wealth lounge (shown once the wealth arm exists)
   const lounge = new T.Group(); lounge.position.set(3.5, 0, 1.4); lounge.visible = false; scene.add(lounge);
-  const lmesh = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; lounge.add(o); return o; };
+  const lmesh = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; o.userData.legacy = true; lounge.add(o); return o; };
   lmesh(new T.CylinderGeometry(1.5, 1.5, 0.02, 40), M(0x1f3554, { roughness:1 }), 0, 0.012, 0);
   lmesh(new T.TorusGeometry(1.5, 0.03, 6, 48), brass, 0, 0.02, 0).rotation.x = Math.PI / 2;
   const velvet = M(0x6b2a3a, { roughness:0.9 });
@@ -388,7 +391,7 @@ const Scene = (() => {
   const mtex = new T.CanvasTexture(mc); mtex.encoding = T.sRGBEncoding;
   const scr = lmesh(new T.BoxGeometry(1.5, 0.9, 0.05), M(0x111a18), 1.05, 1.45, -0.78); scr.rotation.y = -0.45;
   const scrFace = new T.Mesh(new T.PlaneGeometry(1.42, 0.83), M(0xffffff, { map:mtex, emissive:0xffffff, emissiveMap:mtex, emissiveIntensity:0.5, roughness:0.6 }));
-  scrFace.position.set(1.05 + Math.sin(-0.45) * 0.03, 1.45, -0.78 + Math.cos(-0.45) * 0.03); scrFace.rotation.y = -0.45; lounge.add(scrFace);
+  scrFace.position.set(1.05 + Math.sin(-0.45) * 0.03, 1.45, -0.78 + Math.cos(-0.45) * 0.03); scrFace.rotation.y = -0.45; scrFace.userData.legacy = true; lounge.add(scrFace);
   function drawMarket(){
     const c = mctx, w = 512, h = 300, hist = S.mktHist.slice(-24);
     c.fillStyle = '#0d1f1b'; c.fillRect(0, 0, w, h);
@@ -501,7 +504,7 @@ const Scene = (() => {
   // The executive meeting room. It stands well away from the hall and is drawn on demand as a still picture for the Team screen,
   // because that screen covers the live scene. Each adviser has a lamp on the table: green, amber or red as their worries grow.
   const room = new T.Group(); room.position.set(80, 0, 0); room.visible = false; scene.add(room);
-  const rm = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; room.add(o); return o; };
+  const rm = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; o.userData.legacy = true; room.add(o); return o; };
   const leather = M(0x5a3a2a, { roughness:0.5 }), RSTAT = { ok:'#71d49c', watch:'#d9ab4f', alarm:'#ff7a6c' };
   rm(new T.BoxGeometry(18, 0.1, 14), M(0x2a1d14, { roughness:0.55 }), 0, -0.05, 0);
   rm(new T.BoxGeometry(18, 5.2, 0.2), M(0x1f5246), 0, 2.6, -4.2);
@@ -517,14 +520,14 @@ const Scene = (() => {
     rm(new T.BoxGeometry(0.7, 0.9, 0.1), leather, x, 0.85, -2.05); rm(new T.BoxGeometry(0.8, 0.12, 0.8), leather, x, 0.4, -1.6);
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; plateT.push({ cv, tx, role });
     const pl = new T.Mesh(new T.PlaneGeometry(1.2, 0.3), new T.MeshBasicMaterial({ map:tx })); pl.position.set(x, 1.0, -0.55); pl.rotation.x = -0.45; room.add(pl);
-    const lm = M(0x71d49c, { emissive:0x71d49c, emissiveIntensity:1.4 }); rm(new T.SphereGeometry(0.09, 16, 12), lm, x, 0.9, -0.95); lamps.push(lm);
+    const lm = M(0x71d49c, { emissive:0x71d49c, emissiveIntensity:1.4 }); rm(new T.SphereGeometry(0.09, 16, 12), lm, x, 0.9, -0.95).userData.legacy = false; lamps.push(lm);
   });
   const rwin = document.createElement('canvas'); rwin.width = 384; rwin.height = 256; const rwinT = new T.CanvasTexture(rwin); rwinT.colorSpace = T.SRGBColorSpace;
   const rwall = document.createElement('canvas'); rwall.width = 576; rwall.height = 320; const rwallT = new T.CanvasTexture(rwall); rwallT.colorSpace = T.SRGBColorSpace;
   rm(new T.BoxGeometry(3.5, 2.5, 0.08), M(0xd9ab4f, { metalness:0.4 }), -4.6, 2.7, -4.05);
-  { const w = new T.Mesh(new T.PlaneGeometry(3.3, 2.3), new T.MeshBasicMaterial({ map:rwinT })); w.position.set(-4.6, 2.7, -3.99); room.add(w); }
+  { const w = new T.Mesh(new T.PlaneGeometry(3.3, 2.3), new T.MeshBasicMaterial({ map:rwinT })); w.position.set(-4.6, 2.7, -3.99); w.userData.legacy = true; room.add(w); }
   rm(new T.BoxGeometry(4.0, 2.3, 0.08), M(0x111a18), 3.6, 2.8, -4.05);
-  { const w = new T.Mesh(new T.PlaneGeometry(3.84, 2.14), new T.MeshBasicMaterial({ map:rwallT })); w.position.set(3.6, 2.8, -3.99); room.add(w); }
+  { const w = new T.Mesh(new T.PlaneGeometry(3.84, 2.14), new T.MeshBasicMaterial({ map:rwallT })); w.position.set(3.6, 2.8, -3.99); w.userData.legacy = true; room.add(w); }
   function drawRoom(f){
     const wx2 = rwin.getContext('2d'), wthr = sceneFacts().weather, g = wx2.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, wthr === 'rain' ? '#6c7a86' : wthr === 'snow' ? '#a9b6c2' : wthr === 'cloud' ? '#8fa3b3' : '#8fb7d6'); g.addColorStop(1, wthr === 'clear' ? '#e3eef3' : '#c9d2d8');
@@ -544,11 +547,84 @@ const Scene = (() => {
   }
   const cam2 = new T.PerspectiveCamera(46, 2.4, 0.1, 60);
 
+  // ---------- Blender models ----------
+  // web/models.js (built by `npm run models` from blender/*.py) holds the hall and a library of parts as glTF. Parsing is
+  // quick but asynchronous, so the drawn hall above stands in for the first moment; then it hides and the models take over.
+  // Live things keep working: the game's canvases are put on the model's boards, posters, windows and screens; the vault
+  // wheel and clock hands turn on the model's pivots; people, coins, gilts and the loan town get the modelled parts.
+  function b64(s){ const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+  // The packer stores the parts quantised, with the scale back to metres on each node, so bake that into plain float geometry.
+  function bare(o){
+    const src = o.geometry, g = new T.BufferGeometry();
+    const fl = at => {     // r128's getX returns the stored integer, so undo the normalisation here
+      const a = at.isInterleavedBufferAttribute ? at.data.array : at.array, n = at.count, k = at.itemSize, out = new Float32Array(n * k);
+      const d = !at.normalized ? 1 : a instanceof Int8Array ? 127 : a instanceof Uint8Array ? 255 : a instanceof Int16Array ? 32767 : a instanceof Uint16Array ? 65535 : 1;
+      const get = [at.getX, at.getY, at.getZ, at.getW];
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = Math.max(-1, get[j].call(at, i) / d);
+      return new T.BufferAttribute(out, k); };
+    g.setAttribute('position', fl(src.attributes.position));
+    if (src.attributes.normal) g.setAttribute('normal', fl(src.attributes.normal));
+    if (src.index) g.setIndex(new T.BufferAttribute(new Uint32Array(src.index.array), 1));
+    g.applyMatrix4(o.matrixWorld);
+    if (!src.attributes.normal) g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return g;
+  }
+  function useParts(gl){
+    const P = {}; gl.scene.updateMatrixWorld(true); gl.scene.traverse(o => { if (o.isMesh && o.name.startsWith('P_')) P[o.name.slice(2)] = bare(o); });
+    const swap = new Map(), put = (old, k) => { if (P[k]){ swap.set(old, P[k]); return P[k]; } return old; };
+    for (const k of Object.keys(G)) G[k] = put(G[k], k);
+    for (const k of Object.keys(TG)) TG[k] = put(TG[k], k);
+    coinG = put(coinG, 'coin'); coins.geometry = coinG;
+    if (P.gilt) gilts.geometry = P.gilt;
+    scene.traverse(o => { if (o.isMesh && swap.has(o.geometry)) o.geometry = swap.get(o.geometry); });
+  }
+  function useHall(gl){
+    const root = gl.scene, by = n => root.getObjectByName(n);
+    const flat = t => { t.flipY = false; t.needsUpdate = true; return t; };     // glTF texture coordinates run top-down
+    const put = (n, m) => { const o = by(n); if (o) o.material = m; };
+    put('BoardCal', M(0xffffff, { map:flat(bCal.t), roughness:0.7, emissive:0xffffff, emissiveMap:bCal.t, emissiveIntensity:0.35 }));
+    put('BoardRate', M(0xffffff, { map:flat(bRate.t), roughness:0.7, emissive:0xffffff, emissiveMap:bRate.t, emissiveIntensity:0.35 }));
+    put('BoardSign', M(0xffffff, { map:flat(bSign.t), roughness:0.7, emissive:0xffffff, emissiveMap:bSign.t, emissiveIntensity:0.35 }));
+    for (const [n, p] of [['PosterSave', pSave], ['PosterFix', pFix], ['PosterScam', pScam]]) put(n, M(0xffffff, { map:flat(p.t), roughness:0.8 }));
+    flat(wtex); for (const i of [0, 1, 2, 3]) put('Window' + i, winMat);
+    put('DoorOutside', new T.MeshBasicMaterial({ map:wtex, toneMapped:false }));
+    put('LoungeScreen', M(0xffffff, { map:flat(mtex), emissive:0xffffff, emissiveMap:mtex, emissiveIntensity:0.5, roughness:0.6 }));
+    put('RoomWindow', new T.MeshBasicMaterial({ map:flat(rwinT) })); put('RoomBoard', new T.MeshBasicMaterial({ map:flat(rwallT) }));
+    put('TellerScreen', screenMat); put('AnalystScreen', screenMat); put('Beacon', beaconMat);
+    put('AppFace', M(0xffffff, { emissive:0x2a8a6a, emissiveIntensity:0.9 }));
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      o.receiveShadow = true;
+      o.castShadow = !o.material.transparent && !/Floor|Rug|Wall|Dado|Window|Door|Poster|Board|Screen|Glass/.test(o.name);
+      if (o.material.name === 'Wall' && !wallMats.includes(o.material)) wallMats.push(o.material);
+    });
+    const hallG = by('Hall'), frontG = by('Front'), loungeG = by('Lounge'), roomG = by('Room'), anG = by('AnalystDesk'), appG = by('AppStand');
+    if (!hallG || !frontG) return;
+    scene.traverse(o => { if (o.userData.legacy) o.visible = false; });
+    scene.add(hallG); front.add(frontG);
+    if (loungeG){ loungeG.position.set(0, 0, 0); lounge.add(loungeG); }
+    if (roomG){ roomG.position.set(0, 0, 0); room.add(roomG); }
+    if (anG){ scene.add(anG); anDesk = anScreen = anG; }
+    if (appG){ scene.add(appG); appStand = appFace = appG; }
+    doorPivot = by('VaultDoorPivot') || doorPivot; wheel = by('VaultWheel') || wheel;
+    minute = by('ClockMinute') || minute; hour = by('ClockHour') || hour;
+    modelOn = true;
+    if (anG) anG.visible = false; if (appG) appG.visible = false;
+    if (S){ atmosphere(); drawWindow(); drawPosters(); for (const wm of wallMats) wm.color.copy(lin(owned('refurb') ? 0x1f5246 : 0x15372f)); }
+  }
+  (function loadModels(){
+    const MD = window.BANK_MODELS; if (!MD || !T.GLTFLoader) return;
+    const loader = new T.GLTFLoader(); if (window.MeshoptDecoder) loader.setMeshoptDecoder(MeshoptDecoder);
+    const parse = (s, use) => { try { loader.parse(b64(s), '', use, e => console.warn('model', e)); } catch (e) { console.warn('model', e); } };
+    parse(MD.parts, useParts); parse(MD.hall, useHall);
+  })();
+
   return {
     setPaused(v){ paused = !!v; if (!paused) last = performance.now(); },
     get isPaused(){ return paused; },
     sync(){
-      tellers[0].visible = owned('cashier'); wallMat.color.copy(lin(owned('refurb') ? 0x1f5246 : 0x15372f));
+      tellers[0].visible = owned('cashier'); for (const wm of wallMats) wm.color.copy(lin(owned('refurb') ? 0x1f5246 : 0x15372f));
       coins.count = Math.round(clamp(S.cash / 22, 0, COINS));
       gilts.count = Math.round(clamp(giltBook() / 120, 0, GMAX));
       // town
