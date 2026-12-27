@@ -97,6 +97,13 @@ The people show what the papers say, so a glance at the hall tells you as much a
 - **Comfort.** With reduced motion set on the device, flips, bobbing and pop-ups are instant. The hall has a light
   papercraft finish (card grain, a vignette and a slight tilt-shift blur), dropped on slow devices.
 
+### A demo video of a release
+
+`tools/demo/make.sh` plays the game on a phone-sized screen and films it into a captioned portrait MP4
+(`demo-out/bank-manager-new-release-demo.mp4`). The page runs on a stepped clock with a fixed seed, so the film is smooth
+however slowly the machine draws and the same game plays every time; the playthrough is in `tools/demo/film.js`, the
+captions in `tools/demo/art.js`.
+
 ## 3D models
 
 The hall, the front of the hall, the wealth lounge, the upgrade furniture, the boardroom, the coins, the gilts and the loan

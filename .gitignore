@@ -3,3 +3,4 @@ node_modules
 shots/
 blender/out/
 __pycache__/
+demo-out/

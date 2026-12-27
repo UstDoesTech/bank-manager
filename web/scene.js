@@ -364,16 +364,17 @@ const Scene = (() => {
   // ---------- the hall shows how the bank is doing ----------
   // A few extra customers stand about (more when customers trust the bank, grumbling when they don't); an inspector with a
   // clipboard walks the floor when the regulator is worried; a board member does the same when the board is losing faith;
-  // and people you dealt with before come back after the month's accounts to say how it went.
+  // and people you dealt with before come back after the month's accounts to say how it went. Their routes keep them in
+  // sight from the teller's window as well as in the view of the whole hall, since that window is where a phone player spends most of the game.
   const extras = [], visitors = new Set();
   const EXTRA_AT = [[-3.3, 4.2, -4.6, 3.0], [-2.5, 6.2, -3.3, 4.2], [4.6, 3.2, 5.6, 2.2]];
   const GRUMBLE = ['Queues again…', "I'm moving my account", 'Shocking service', 'Did you see the news?'];
   const CHEER = ['Lovely branch, this', 'Best rates in town', 'They sorted it in minutes'];
   const inspector = makePerson({ hue:0.44, age:46, role:'Inspector', over:{ outfit:'suit', top:0x4a4f5c, legs:0x4a4f5c, tie:0x22324f, clipboard:true, badge:false, lanyard:0xd9ab4f, specs:true, temper:null } });
-  inspector.visible = false; Object.assign(inspector.userData, { patrol:[new T.Vector3(-4.4, 0, -1.15), new T.Vector3(-1.5, 0, -1.15), new T.Vector3(-3.2, 0, 0.6)], pi:0, dwell:2, speed:1.3 });
+  inspector.visible = false; Object.assign(inspector.userData, { patrol:[new T.Vector3(-1.5, 0, -1.15), new T.Vector3(-2.0, 0, 2.2), new T.Vector3(-2.8, 0, 3.0)], pi:0, dwell:2, speed:1.3 });
   inspector.position.copy(inspector.userData.patrol[0]); inspector.userData.t.copy(inspector.position);
   const boardP = makePerson({ hue:0.91, age:61, role:'Board member', over:{ outfit:'suit', top:0x2b2b2b, legs:0x2b2b2b, tie:0x7a2f3f, hairStyle:'receding', hair:0xb9b2a5, specs:true, badge:false, temper:null } });
-  boardP.visible = false; Object.assign(boardP.userData, { patrol:[new T.Vector3(1.6, 0, 5.6), new T.Vector3(3.6, 0, 4.4), new T.Vector3(1.3, 0, 3.4)], pi:0, dwell:2, speed:1.1 });
+  boardP.visible = false; Object.assign(boardP.userData, { patrol:[new T.Vector3(2.2, 0, 5.8), new T.Vector3(3.0, 0, 4.2), new T.Vector3(1.6, 0, 4.6)], pi:0, dwell:2, speed:1.1 });
   boardP.position.copy(boardP.userData.patrol[0]); boardP.userData.t.copy(boardP.position);
   function hallCast(){
     if (typeof S === 'undefined' || !S) return;
@@ -450,7 +451,7 @@ const Scene = (() => {
       if (!p.visible || p.parent !== scene) continue;
       p.getWorldPosition(pv); const d = pv.distanceTo(cam.position);
       pv2.copy(pv); pv2.y += 1.95 * p.scale.y; pv.project(cam); pv2.project(cam); if (pv.z > 1) continue;
-      const x = (pv.x + 1) / 2 * W, yb = (1 - pv.y) / 2 * H, yt = (1 - pv2.y) / 2 * H, hw = (yb - yt) * 0.2;
+      const x = (pv.x + 1) / 2 * W, yb = (1 - pv.y) / 2 * H, yt = (1 - pv2.y) / 2 * H, hw = (yb - yt) * 0.16;
       if (cx > x - hw && cx < x + hw && cy > yt && cy < yb && d < bd){ best = p; bd = d; }
     }
     return best;
@@ -758,7 +759,9 @@ const Scene = (() => {
 
   return {
     setPaused(v){ paused = !!v; if (!paused) last = performance.now(); },
-    get debug(){ return { folk, people, extras, visitors, inspector, boardP, mode }; },
+    // for tests and the demo film: who is in the hall, and where a person is on the screen (in page coordinates)
+    get debug(){ return { folk, people, extras, visitors, inspector, boardP, mode,
+      screen(p, f = 0.6){ const v = p.getWorldPosition(new T.Vector3()); v.y += 1.95 * p.scale.y * f; v.project(cam); const r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; } }; },
     get isPaused(){ return paused; },
     sync(){
       tellers[0].visible = owned('cashier'); for (const wm of wallMats) wm.color.copy(lin(owned('refurb') ? 0x1f5246 : 0x15372f));
