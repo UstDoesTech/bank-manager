@@ -437,6 +437,13 @@ function rulesHTML(){
   return `<h3>Standing instructions</h3><p style="color:var(--muted);font-size:calc(14px*var(--ts))">Let your team decide routine inbox cases by your rules, so you can spend your time on the people at the counter. They go by what the papers show and now and then get one wrong. New rules apply from the next week's cases.</p>
     <form class="rules" id="rulesForm" onsubmit="return false">${sel('fraud', 'Card fraud alerts')}${sel('limits', 'Credit limit requests')}${sel('complaints', 'Complaints')}</form>`;
 }
+// what a rebrand would do to the bank: the cash it needs and the capital ratio after paying for it
+function rebrandCostHTML(){
+  const now = capRatio(), after = rebrandAfter();
+  if (S.cash < REBRAND_COST) return `<b class="bad">Not enough cash.</b> A rebrand needs ${fmt(REBRAND_COST)}; the bank has ${fmt(S.cash)}.`;
+  return `Capital ratio now <b>${pc(now)}</b>, after the rebrand <b class="${after < MIN_CAP ? 'bad' : ''}">${pc(after)}</b>.`
+    + (after < FAIL_CAP ? ` <b class="bad">That is below ${pc(FAIL_CAP, 0)}: the regulator would close the bank.</b>` : after < MIN_CAP ? ` <b class="bad">That is below the regulator's ${pc(MIN_CAP)} minimum.</b>` : '');
+}
 function branchPanel(msg){
   const mo = upMonthly();
   overlay(`${bankTop('branch')}<div class="eyebrow">${MONTHS[Math.min(S.month, 11)]} ${S.year} · cash ${fmt(S.cash)}</div><h2>Your branch</h2>
@@ -444,16 +451,27 @@ function branchPanel(msg){
     ${msg ? `<div class="coach" style="border-left-color:var(--good);background:rgba(113,212,156,.08)"><b style="color:var(--good)">Done</b>${msg}</div>` : ''}
     <div class="ups">${UPGRADES.map(u => { const own = owned(u.key), can = S.cash >= u.cost && !S.over; return `<div class="upg${own ? ' own' : ''}"><b>${esc(u.name)}</b><p>${esc(u.blurb)}</p><span class="eff">${esc(u.effect)}</span><span class="price">${u.cost ? fmt(u.cost) + ' once' : 'No set-up cost'}${u.monthly ? ` · ${u.monthly > 0 ? fmt(u.monthly) + '/month' : 'saves ' + fmt(-u.monthly) + '/month'}` : ''}</span><button type="button" class="btn ${own ? 'neutral' : 'go'}" data-up="${u.key}" ${own || !can ? 'disabled' : ''}>${own ? 'Owned' : can ? 'Buy' : 'Can\'t afford'}</button></div>`; }).join('')}</div>
     ${rulesHTML()}
-    <h3>Name and colours</h3><p style="color:var(--muted);font-size:calc(14px*var(--ts))">What the sign over the door says, and the colours of the hall and your staff's uniforms. A new name makes the local paper.</p>
-    ${Brand.pickerHTML(S.brand, 'rb')}${S.over ? '' : '<button type="button" class="btn neutral" id="rbGo" disabled>Rebrand the bank</button>'}
+    <h3>Rebrand the bank</h3><p style="color:var(--muted);font-size:calc(14px*var(--ts))">${esc(bankName())}'s name and colours were chosen when the bank was founded. Changing them now is a full rebrand: new signs, cards, forms and systems, and a campaign to tell everyone. It costs ${fmt(REBRAND_COST)} in cash, booked as a cost, so it comes straight off your capital.</p>
+    ${S.over ? '' : `<details class="more rebrand"><summary>Plan a rebrand</summary>${Brand.pickerHTML(S.brand, 'rb')}<p class="rbcost" id="rbCost">${rebrandCostHTML()}</p>
+      <div class="rbgo"><button type="button" class="btn neutral" id="rbGo" disabled>Rebrand for ${fmt(REBRAND_COST)}</button><button type="button" class="btn neutral" id="rbNo" hidden>Not now</button></div></details>`}
     <table class="ledger"><tr><td>Monthly cost of upgrades</td><td>${mo >= 0 ? fmt(mo) : '−' + fmt(-mo)}</td></tr><tr><td>Counters open</td><td>${owned('cashier') ? 2 : 1}</td></tr></table>
     ${bankFoot()}`);
   $('#ovGo').onclick = closeOverlay; bankWire(); tabSel('bank');
   // the brand: the hall previews it as you choose; leaving without rebranding puts the bank's own brand back
-  const rbGo = $('#rbGo'), cur = Brand.full(S.brand);
-  const rb = Brand.wire(S.brand, (nb, ok) => { Brand.show(nb || S.brand); if (rbGo) rbGo.disabled = !ok || !nb || (nb.name === cur.name && nb.scheme === cur.scheme); }, 'rb');
+  // A rebrand is a £3m decision: the hall previews the new look, the button asks twice, and the cost to capital is shown first.
+  const rbGo = $('#rbGo'), rbNo = $('#rbNo'), cur = Brand.full(S.brand), afford = S.cash >= REBRAND_COST; let armed = false;
+  const disarm = () => { armed = false; if (!rbGo) return; rbGo.textContent = `Rebrand for ${fmt(REBRAND_COST)}`; rbGo.classList.remove('danger'); rbNo.hidden = true; };
+  const rb = rbGo && Brand.wire(S.brand, (nb, ok) => { Brand.show(nb || S.brand); disarm(); rbGo.disabled = !afford || !ok || !nb || (nb.name === cur.name && nb.scheme === cur.scheme); }, 'rb');
+  const dt = $('#ov details.rebrand'); if (dt) dt.ontoggle = () => { if (!dt.open){ Brand.show(S.brand); disarm(); } };
   const sg = $('#ov .seg'); if (sg) sg.addEventListener('click', () => Brand.show(S.brand), true);      // another tab: the preview goes
-  if (rbGo) rbGo.onclick = () => { const nb = rb.value(); if (!nb) return; try { dispatch({ type:'rebrand', brand: nb }); } catch (err) { return; } save(); Brand.show(S.brand); Scene.boards(); Snd.play('stamp'); hud(true); branchPanel(`The sign now reads ${esc(bankName())}, in ${esc(Brand.look(S.brand.scheme).label.toLowerCase())}.`); };
+  if (rbNo) rbNo.onclick = () => { disarm(); rbGo.focus(); };
+  if (rbGo) rbGo.onclick = () => {
+    const nb = rb.value(); if (!nb) return;
+    if (!armed){ armed = true; rbGo.textContent = `Yes, spend ${fmt(REBRAND_COST)} on the rebrand`; rbGo.classList.add('danger'); rbNo.hidden = false; return; }
+    try { dispatch({ type:'rebrand', brand: nb }); } catch (err) { branchPanel(esc(err.message)); return; }
+    save(); Brand.show(S.brand); Scene.boards(); Snd.play('stamp'); Snd.play('coin', 200); hud(true);
+    branchPanel(`The sign now reads ${esc(bankName())}, in ${esc(Brand.look(S.brand.scheme).label.toLowerCase())}. The rebrand cost ${fmt(REBRAND_COST)}.`);
+  };
   const rs = $('#rulesForm'); if (rs) rs.onchange = e => { const sel = e.target.closest('select'); if (!sel) return; try { dispatch({ type:'setRules', rules:{ [sel.name]: +sel.value } }); save(); Snd.play('click'); } catch (err) { branchPanel(esc(err.message)); } };
   $('#ov .ups').onclick = e => { const b = e.target.closest('[data-up]'); if (!b || b.disabled) return; const out = dispatch({ type:"buy", key:b.dataset.up }); if (!out) return; Snd.play('stamp'); Snd.play('coin', 200); Scene.sync(); hud(true); save(); branchPanel(`${UPGRADES.find(u => u.key === b.dataset.up).name} bought.`); };
 }

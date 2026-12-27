@@ -215,7 +215,7 @@ function titleScreen(){
     <div class="lvl pace"><span id="paceLabel" class="eyebrow">Turns</span>
       <div class="seg" role="group" aria-labelledby="paceLabel">${Object.entries(PACE).map(([k, d]) => `<button type="button" data-pace="${k}" aria-pressed="${k === pace}">${d[0]}</button>`).join('')}</div>
       <p class="dim" id="paceNote" role="status">${esc(PACE[pace][1])}</p></div>
-    <details class="more brandmore"${pend ? ' open' : ''}><summary>Your bank: ${esc(pend ? pend.name : BANK_DEFAULT)}${pend && pend.scheme !== 'heritage' ? ' · ' + esc(Brand.look(pend.scheme).label) : ''}</summary>${Brand.pickerHTML(pend)}<p class="dim" style="margin:6px 0 0">New games start with this name and these colours. You can change them later in the Bank screen, under Branch.</p></details>
+    <details class="more brandmore"${pend ? ' open' : ''}><summary>Your bank: ${esc(pend ? pend.name : BANK_DEFAULT)}${pend && pend.scheme !== 'heritage' ? ' · ' + esc(Brand.look(pend.scheme).label) : ''}</summary>${Brand.pickerHTML(pend)}<p class="dim" style="margin:6px 0 0">Choose now: it's free while you found the bank. Changing it later is a full rebrand, and that costs ${fmt(REBRAND_COST)}.</p></details>
     <div class="rowbtn">
       ${resumable ? `<button type="button" class="btn primary" id="ovGo">${saved.scenario ? esc(SCENARIOS[saved.scenario].name) + ' · ' : ''}${saved.over ? `Year-end ${saved.year}` : `Continue · ${MONTHS[saved.month]} ${saved.year}`}</button>` : ''}
       <button type="button" class="btn ${resumable ? 'neutral' : 'primary'}" id="${best ? 'ovNew' : 'ovTrain'}">${best ? 'New career' : 'Start with a training day'}</button>

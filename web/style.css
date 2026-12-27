@@ -601,3 +601,11 @@ html[data-scheme="royal"]{--sch-hall:#0c1534;--sch-hall-2:#122049;--sch-hall-3:#
 .brandmore[open] summary{margin-bottom:8px}
 #rbGo{justify-self:start;margin-top:4px}
 @media (max-width:420px){.brandpick .swatches{gap:5px}.brandpick .swatches button{width:36px;height:36px;padding:2px}}
+
+/* a rebrand: the cost to capital, and a button that asks twice */
+.rebrand{margin:6px 0 10px}
+.rebrand[open] summary{margin-bottom:8px}
+.rbcost{margin:8px 0;font-size:calc(14px*var(--ts))}
+.rbcost .bad{color:var(--bad)}
+.rbgo{display:flex;flex-wrap:wrap;gap:8px}
+#rbGo.danger{border-color:var(--bad);color:var(--bad)}

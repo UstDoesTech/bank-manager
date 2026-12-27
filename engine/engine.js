@@ -700,12 +700,22 @@ function cleanBrand(b){
   return { name: ok ? name : BANK_DEFAULT, scheme };
 }
 const bankName = () => (S && S.brand && S.brand.name) || BANK_DEFAULT;
+// The brand is chosen free when the bank is founded (opts.brand). Changing it later is a full rebrand: new signs, cards,
+// forms, systems and a marketing campaign, paid in cash and booked as a cost, so it comes straight off capital.
+const REBRAND_COST = 3000;                       // £3m (money is in £k)
+const rebrandAfter = () => (capital() - REBRAND_COST) / rwa();          // the capital ratio once it is paid
 function rebrand(b){
   const nb = cleanBrand(b), given = b && typeof b.name === 'string' ? b.name.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
   if (!nb || nb.name !== given || nb.scheme !== b.scheme) throw new Error('not a valid name or colour scheme');      // a rebrand takes the name as typed, or nothing
-  const was = bankName(); S.brand = nb;
-  if (nb.name !== was) news(3, `${was} becomes ${nb.name}`, 'The bank has a new name over the door, and new colours inside.');
-  return nb;
+  const was = Object.assign({ name: BANK_DEFAULT, scheme: 'heritage' }, S.brand);
+  if (nb.name === was.name && nb.scheme === was.scheme) throw new Error('that is the brand the bank already has');
+  if (S.over) throw new Error('the game is over');
+  if (S.cash < REBRAND_COST) throw new Error('not enough cash for a rebrand');
+  begin();
+  money('costs', -REBRAND_COST, 'Rebrand');
+  S.brand = nb; S.stats.rebrands = (S.stats.rebrands || 0) + 1;
+  news(3, nb.name !== was.name ? `${was.name} becomes ${nb.name} in £3m rebrand` : `${nb.name} spends £3m on a new look`, 'New signs, new cards, new colours, and a marketing campaign to tell everyone.');
+  const o = OUT; OUT = null; return o;
 }
 function news(w, head, body){ (S.news = S.news || []).push({ w, head, body: body || '', m: S.month }); }
 function analyst(pd){ if (!S.up || !S.up.analyst) return null; const v = pd * Math.exp(gauss(0, 0.35)); return F('Analyst view', v < 0.02 ? 'Low risk' : v < 0.065 ? 'Medium risk' : 'High risk', 'Analyst view'); }

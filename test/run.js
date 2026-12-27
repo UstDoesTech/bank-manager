@@ -976,9 +976,14 @@ for (const pol of ALL()) for (const seed of [3, 17]){
   assert.strictEqual(E.cleanBrand({ name: 'A'.repeat(29), scheme: 'teal' }).name, 'Counting House'); n++;
   E.dispatch({ type: 'newGame', seed: 8, opts: { brand: { name: 'Fenwick & Daughters', scheme: 'claret' } } });
   assert.strictEqual(E.S.brand.name, 'Fenwick & Daughters'); assert.strictEqual(E.S.inbox[0].subject, 'Welcome to Fenwick & Daughters'); n++;
+  // a rebrand mid-game is a £3m deal: paid in cash, booked as a cost, straight off capital
+  const cash0 = E.S.cash, after = E.rebrandAfter();
   E.dispatch({ type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } });
-  assert.strictEqual(E.bankName(), 'Northern Thrift'); assert(E.S.news.some(x => x.head === 'Fenwick & Daughters becomes Northern Thrift')); n++;
+  assert.strictEqual(E.bankName(), 'Northern Thrift'); assert(E.S.news.some(x => x.head === 'Fenwick & Daughters becomes Northern Thrift in £3m rebrand')); n++;
+  assert.strictEqual(E.S.cash, cash0 - E.REBRAND_COST); assert(Math.abs(E.capRatio() - after) < 1e-9); n++;
   assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: '!', scheme: 'heritage' } })); n++;
+  assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } }));                 // already the brand
+  E.S.cash = E.REBRAND_COST - 1; assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: 'Harbour Mutual', scheme: 'navy' } })); assert.strictEqual(E.bankName(), 'Northern Thrift'); n++;
   // a game played under a brand differs from the same seed unbranded only in the brand and the words
   const a = play(loadEngine(src), 21, 'mixed', 2), b = play(loadEngine(src), 21, 'mixed', 2, { brand: { name: 'Northern Thrift', scheme: 'plum' } });
   assert.strictEqual(hashState(b.S, IGNORE.concat(['brand', 'news'])), hashState(a.S, IGNORE.concat(['brand', 'news']))); n++;
