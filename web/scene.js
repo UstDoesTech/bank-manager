@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Scene = (() => {
-  const stub = { boardroom(){ return null; }, sync(){}, setCard(){}, react(){}, monthTurn(){}, boards(){}, setView(){}, setPaused(){}, isPaused: false, snapshot(){ return null; } };
+  const stub = { boardroom(){ return null; }, sync(){}, setCard(){}, react(){}, monthTurn(){}, boards(){}, setView(){}, setPaused(){}, isPaused: false, snapshot(){ return null; }, visit(){}, portrait(){ return null; }, trainer(){ return null; } };
   if (!window.THREE) return stub;
   const T = THREE, canvas = $('#c'), stage = $('#stage');
   let renderer;
@@ -285,26 +285,34 @@ const Scene = (() => {
       lanyard: outfit === 'jumper' || outfit === 'scrubs' ? (outfit === 'scrubs' ? 0x2c8a5a : 0x3b62a8) : null,
       scarf: o.winter && !staff && rnd() < 0.55 && !(A && A.hat === 'hijab') ? pk(SCARF) : null,
       temper: A ? A.temper : null, ht: A ? A.ht : staff ? 1.0 : 0.97 + rnd() * 0.06, slow: !!(A && A.stick),
+      // the season, on customers only: umbrellas in the rain, sunglasses on clear summer days, Christmas jumpers in December
+      umbrella: !staff && !!o.season && o.season.rain && rnd() < 0.6, umbrellaCol: pk([0x2b2b2b, 0x7a2f3f, 0x22324f, 0x2c6a3a, 0xd9ab4f]),
+      shades: !staff && !!o.season && o.season.sun && !(A && A.specs) && rnd() < 0.3,
+      xmas: !staff && !!o.season && o.season.xmas && rnd() < 0.4,
     };
   }
   function makePerson(o){
-    const sp = specFor(o), g = Toons.make(sp), b = g.userData.b;
+    const sp = Object.assign(specFor(o), o.over || {}), g = Toons.make(sp), b = g.userData.b;
     if (sp.temper === 'proud') b.spine.rotation.x = -0.03;
     if (sp.temper === 'anxious') b.spine.rotation.x = 0.04;
     g.scale.setScalar(sp.ht);
     let sd = Math.floor((sp.seed || 0) * 1e5) % 2147483646 + 1; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
     Object.assign(g.userData, { o, t: new T.Vector3(), via:null, phase: rnd() * 6, speed: 2.4, legP: [b.legR, b.legL], armP: [b.armR, b.armL], knees: [b.kneeR, b.kneeL], elbows: [b.elbowR, b.elbowL],
       head: b.head, blink: 1 + rnd() * 4, look: 0, lookT: rnd() * 3, wait: 0, waitMax: 1, react: null, front:false, temper: sp.temper,
-      pace: sp.temper ? ({ brisk: 3.1, flustered: 2.1, chatty: 2.2, calm: 2.3 }[sp.temper] || 2.4) * (sp.slow ? 0.7 : 1) : 2.4 });
-    scene.add(g); return g;
+      pace: sp.temper ? ({ brisk: 3.1, flustered: 2.1, chatty: 2.2, calm: 2.3 }[sp.temper] || 2.4) * (sp.slow ? 0.7 : 1) : 2.4,
+      cc: o.card || null, role: o.role || null, tell: null, sway: 0 });
+    scene.add(g); folk.add(g); return g;
   }
+  const folk = new Set();                 // everyone in the hall, for tapping on
+  const drop = p => { scene.remove(p); folk.delete(p); Toons.say(p, null); };
+  Toons.setReduced(reduce);
   function setFace(p, f){ p.userData.face = f; Toons.face(p, f); }
   function shut(p, v){ Toons.blink(p, v); }
   const portraits = new Map();
-  const tellers = []; for (const x of [-3.6, 0, 3.6]){ const p = makePerson({ hue: (x + 9) / 10 + 0.013, staff:true, age:40 }); p.position.set(x, 0, -2.55); p.rotation.y = 0; tellers.push(p); }
+  const tellers = []; for (const x of [-3.6, 0, 3.6]){ const p = makePerson({ hue: (x + 9) / 10 + 0.013, staff:true, age:40, role:'Cashier' }); p.position.set(x, 0, -2.55); p.rotation.y = 0; tellers.push(p); }
   // staff that come with upgrades: a credit analyst at a side desk, and a greeter inside the door once the branch is refurbished
-  let analystP = makePerson({ hue:0.37, staff:true, age:34 }); analystP.position.set(-6.1, 0, 1.1); analystP.rotation.y = 0.35; analystP.visible = false;
-  let greeterP = makePerson({ hue:0.71, staff:true, age:29 }); greeterP.position.set(-2.1, 0, 5.4); greeterP.rotation.y = -0.45; greeterP.visible = false;
+  let analystP = makePerson({ hue:0.37, staff:true, age:34, role:'Credit analyst' }); analystP.position.set(-6.1, 0, 1.1); analystP.rotation.y = 0.35; analystP.visible = false;
+  let greeterP = makePerson({ hue:0.71, staff:true, age:29, role:'Greeter' }); greeterP.position.set(-2.1, 0, 5.4); greeterP.rotation.y = -0.45; greeterP.visible = false;
   let anDesk = mesh(new T.BoxGeometry(1.5, 0.78, 0.7), walnut, -6.1, 0.39, 1.75); anDesk.visible = false;
   let anScreen = mesh(new T.BoxGeometry(0.5, 0.34, 0.04), screenMat, -6.1, 1.0, 1.9); anScreen.visible = false;
   // app: a phone stand on the counter and a QR sign
@@ -315,7 +323,157 @@ const Scene = (() => {
   const QUEUE = [[0, -0.74], [0.34, 0.62], [-0.3, 1.78], [0.3, 2.9], [-0.24, 4.0], [0.2, 5.1]];
   const ENTRY = new T.Vector3(1.9, 0, 7.35), LANE_IN = new T.Vector3(0.05, 0, 6.3), LANE_OUT = new T.Vector3(1.7, 0, -0.95);
   const WORRIED = { hardship:1, wmVuln:1, app:1 };
+  const seasonNow = () => ({ rain: sceneNow.weather === 'rain', sun: sceneNow.weather === 'clear' && [5, 6, 7].includes(S.month), xmas: S.month === 11 });
+  // What the cashier's note says about a payment customer shows in how they stand. Some other customers are on the phone too
+  // while they queue, so a phone alone proves nothing.
+  const TELLS = { "On the phone throughout, won't hang up": 'phone', 'Says they were told not to tell the bank': 'glance', 'Nervous, in a hurry': 'nervous', 'Relaxed, chatting about the plans': 'relaxed', 'Brought the invoice with them': 'paper' };
+  function tellOf(c, slot){
+    const f = c.fields && c.fields.find(x => x.l === 'Behaviour'); if (f && TELLS[f.v]) return TELLS[f.v];
+    return slot > 0 && ((c.who.hue || 0) * 7919 + c.id * 0.618) % 1 < 0.12 ? 'phone' : null;
+  }
+  function setTell(p, tell){ const u = p.userData; if (u.tell === tell) return; u.tell = tell; Toons.hold(p, 'R', tell === 'phone' ? 'phone' : null); Toons.hold(p, 'L', tell === 'paper' ? 'paper' : null); }
+  function poseTo(u, r, l, dt){ const k = Math.min(1, dt * 7), a = u.armP[0].userData, b = u.armP[1].userData; a.up = (a.up || 0) + (r - (a.up || 0)) * k; b.up = (b.up || 0) + (l - (b.up || 0)) * k; }
+  // How someone stands while they wait: the cashier's-note tell first, then their temper. Returns the two arm poses.
+  function idlePose(p, u, dt, t){
+    const c = t + u.phase; let r = 0, l = 0; u.sway = 0;
+    u.emoT = (u.emoT == null ? 2 + u.phase % 3 : u.emoT) - dt;
+    const pop = (k, every) => { if (u.emoT < 0){ Toons.emote(p, k); u.emoT = every * (0.8 + Math.random() * 0.5); } };
+    if (u.role === 'Inspector'){ l = 1.2; pop(u.mood === 'alarm' ? 'exclaim' : 'question', u.mood === 'alarm' ? 5 : 8); return [r, l]; }
+    if (u.role === 'Board member'){ r = l = 1.95; pop(u.mood === 'cross' ? 'anger' : 'dots', 7); return [r, l]; }
+    switch (u.tell){
+      case 'phone': r = 2.85; break;
+      case 'paper': l = 1.2; break;
+      case 'glance': r = l = 0.35; if (Math.sin(c * 0.9) > 0.5) u.look = Math.sin(c * 0.31) > 0 ? 1.25 : -1.25; break;   // looks over their shoulder
+      case 'nervous': r = l = 0.35 + Math.max(0, Math.sin(c * 5)) * 0.15; pop('sweat', 5); break;
+      case 'relaxed': u.sway = Math.sin(c * 1.6) * 0.03; pop('note', 7); break;
+    }
+    if (!u.tell) switch (u.temper){
+      case 'brisk': if (Math.sin(c * 1.2) > 0.55) l = 1.95; break;                                   // checks the watch
+      case 'anxious': r = l = 0.35; if (Math.sin(c * 0.7) > 0.7) u.look = 1.1; break;                // wrings hands, glances at the door
+      case 'chatty': u.sway = Math.sin(c * 2.2) * 0.035; if (!u.front) pop('dots', 6); break;
+      case 'proud': r = l = -0.45; break;                                                            // hands on hips
+      case 'cheerful': u.sway = Math.sin(c * 1.8) * 0.04; pop('note', 6); break;                     // hums
+      case 'wary': r = l = 1.95; if (Math.sin(c * 0.8) > 0.6) u.look = Math.sin(c * 2) > 0 ? 0.8 : -0.8; break;   // arms folded, side glances
+      case 'flustered': { const w = Math.sin(c * 4); r = w > 0 ? 1.2 : 0.3; l = w > 0 ? 0.3 : 1.2; pop('sweat', 6); break; }   // rummages
+    }
+    if (u.mood === 'cross' && u.role === 'Customer'){ r = l = 1.95; }
+    return [r, l];
+  }
 
+
+  // ---------- the hall shows how the bank is doing ----------
+  // A few extra customers stand about (more when customers trust the bank, grumbling when they don't); an inspector with a
+  // clipboard walks the floor when the regulator is worried; a board member does the same when the board is losing faith;
+  // and people you dealt with before come back after the month's accounts to say how it went.
+  const extras = [], visitors = new Set();
+  const EXTRA_AT = [[-3.3, 4.2, -4.6, 3.0], [-2.5, 6.2, -3.3, 4.2], [4.6, 3.2, 5.6, 2.2]];
+  const GRUMBLE = ['Queues again…', "I'm moving my account", 'Shocking service', 'Did you see the news?'];
+  const CHEER = ['Lovely branch, this', 'Best rates in town', 'They sorted it in minutes'];
+  const inspector = makePerson({ hue:0.44, age:46, role:'Inspector', over:{ outfit:'suit', top:0x4a4f5c, legs:0x4a4f5c, tie:0x22324f, clipboard:true, badge:false, lanyard:0xd9ab4f, specs:true, temper:null } });
+  inspector.visible = false; Object.assign(inspector.userData, { patrol:[new T.Vector3(-4.4, 0, -1.15), new T.Vector3(-1.5, 0, -1.15), new T.Vector3(-3.2, 0, 0.6)], pi:0, dwell:2, speed:1.3 });
+  inspector.position.copy(inspector.userData.patrol[0]); inspector.userData.t.copy(inspector.position);
+  const boardP = makePerson({ hue:0.91, age:61, role:'Board member', over:{ outfit:'suit', top:0x2b2b2b, legs:0x2b2b2b, tie:0x7a2f3f, hairStyle:'receding', hair:0xb9b2a5, specs:true, badge:false, temper:null } });
+  boardP.visible = false; Object.assign(boardP.userData, { patrol:[new T.Vector3(1.6, 0, 5.6), new T.Vector3(3.6, 0, 4.4), new T.Vector3(1.3, 0, 3.4)], pi:0, dwell:2, speed:1.1 });
+  boardP.position.copy(boardP.userData.patrol[0]); boardP.userData.t.copy(boardP.position);
+  function hallCast(){
+    if (typeof S === 'undefined' || !S) return;
+    const tr = S.trust == null ? 60 : S.trust, n = 1 + (tr >= 45) + (tr >= 70), mood = tr < 35 ? 'cross' : tr < 60 ? 'meh' : 'happy';
+    while (extras.length > n) drop(extras.pop());
+    while (extras.length < n){ const i = extras.length, at = EXTRA_AT[i], p = makePerson({ hue: ((S.seed || 1) * 0.137 + i * 0.29) % 1, age: 24 + ((i * 17 + (S.month || 0) * 7) % 50), winter: [10, 11, 0, 1].includes(S.month), season: seasonNow() });
+      p.position.set(at[0], 0, at[1]); p.userData.t.copy(p.position); p.userData.faceTo = [at[2], at[3]]; p.userData.role = 'Customer'; extras.push(p); }
+    for (const p of extras){ p.userData.mood = mood; setFace(p, mood === 'cross' ? 'frown' : mood === 'happy' ? 'smile' : 'neutral'); }
+    const rs = regStatus()[1]; inspector.visible = rs !== 'ok'; inspector.userData.mood = rs; setFace(inspector, rs === 'alarm' ? 'frown' : 'neutral');
+    const bc = S.board ? S.board.conf : 80; boardP.visible = bc < 55; boardP.userData.mood = bc < 40 ? 'cross' : 'meh'; setFace(boardP, bc < 40 ? 'frown' : 'neutral');
+  }
+  let lifeT = 3, thinkT = 2;
+  function hallLife(dt){
+    if (typeof S === 'undefined' || !S) return;
+    // patience: someone in the queue thinks about the wait. The bubble's face shows the mood, not only its colour.
+    thinkT -= dt;
+    if (thinkT < 0){ thinkT = 3 + Math.random() * 2.5;
+      const q = [...people.values()].filter(p => !p.userData.front && p.userData.wait <= 0);
+      if (q.length){ const p = q[Math.floor(Math.random() * q.length)], u = p.userData;
+        const left = S.clock ? S.clock.left / Math.max(1, S.clock.cap) : 1 - Math.min(0.6, q.length / 10), brisk = u.temper === 'brisk' ? 0.2 : 0;
+        const m = left - brisk < 0.3 ? 'cross' : left - brisk < 0.6 ? 'meh' : (u.temper === 'cheerful' || u.temper === 'chatty' || u.temper === 'calm') ? 'happy' : null;
+        if (m){ Toons.think(p, m, 2.6); if (m === 'cross') setFace(p, 'frown'); } } }
+    lifeT -= dt;
+    if (lifeT < 0 && extras.length){ lifeT = 4.5 + Math.random() * 3.5;
+      const p = extras[Math.floor(Math.random() * extras.length)], m = p.userData.mood;
+      if (m === 'cross'){ Toons.emote(p, 'anger', 2); if (mode === 'hall' && Math.random() < 0.45) Toons.say(p, GRUMBLE[Math.floor(Math.random() * GRUMBLE.length)], 'bad', 3); }
+      else if (m === 'happy'){ Toons.emote(p, Math.random() < 0.5 ? 'note' : 'heart', 2); if (mode === 'hall' && Math.random() < 0.25) Toons.say(p, CHEER[Math.floor(Math.random() * CHEER.length)], 'good', 3); }
+      else Toons.emote(p, 'dots', 2); }
+  }
+  // the line a returning customer says, from the month report's story about them
+  function visitLine(e){
+    const t = e.t || '';
+    if (/mule|fraud database|linked to|impostor|fake|stolen/i.test(t)) return null;          // not someone who comes back to chat
+    if (e.tone === 'good'){ if (/scam|fraud|stopp|protect|block|saved/i.test(t)) return ['Thank you for stopping that payment!', 'heart']; if (/repaid|paid off|cleared|early/i.test(t)) return ['All paid off. Thank you!', 'heart']; return ['Thanks for your help last time!', 'heart']; }
+    if (e.tone === 'bad'){ if (/arrears|behind|default|repossess|missed|struggl/i.test(t)) return ["I've fallen behind on the payments", 'sweat']; if (/declin|turned .*away/i.test(t)) return ['You turned me away, you know', 'anger']; if (/scam|lost/i.test(t)) return ['I lost the money in the end', 'sweat']; return ["That didn't go well for me", 'sweat']; }
+    return null;
+  }
+  const VISIT_AT = [[-1.4, 3.6], [1.5, 3.3]];
+  function visit(events){
+    if (!events) return;
+    const back = events.filter(e => e.who && e.who.look).map(e => ({ e, l: visitLine(e) })).filter(x => x.l).slice(0, 2);
+    back.forEach(({ e, l }, i) => {
+      const p = makePerson({ hue:e.who.hue, age:e.who.age, who:e.who, winter: [10, 11, 0, 1].includes(S.month), season: seasonNow() }), u = p.userData;
+      p.position.copy(ENTRY); p.position.x += i * 0.5; u.via = LANE_IN.clone(); u.t.set(VISIT_AT[i][0], 0, VISIT_AT[i][1]); u.faceTo = [0, 9];
+      u.role = 'Customer'; u.visitWho = e.who; u.visit = { line: l[0], tone: e.tone, emote: l[1], dwell: 4.6, said: false }; u.wait = i * 2.2; u.waitMax = Math.max(0.01, u.wait); u.react = 'still';
+      visitors.add(p);
+    });
+  }
+  // the person at the counter gets the light; everyone else in the queue steps back into the shade while you serve them
+  function spot(){
+    for (const [, p] of people) p.userData.bright = mode === 'booth' && !p.userData.front ? 0.6 : 1;
+    for (const p of extras) p.userData.bright = mode === 'booth' ? 0.6 : 1;
+  }
+  // the speech bubble on screen sits beside the head of the person at the counter
+  const hv = new T.Vector3(), bubEl = $('#bubble'); let lastServed = null;
+  function anchorBubble(){
+    if (!bubEl) return;
+    let p = [...people.values()].find(x => x.userData.front);
+    if (lastServed && lastServed.parent === scene && Math.hypot(lastServed.position.x - QUEUE[0][0], lastServed.position.z - QUEUE[0][1]) < 0.7) p = lastServed;
+    const on = !bubEl.hidden && mode === 'booth' && p && stage.clientWidth >= 600 && (p === lastServed || p.position.distanceTo(p.userData.t) < 0.6);
+    if (!on){ if (bubEl.classList.contains('at')){ bubEl.classList.remove('at'); bubEl.style.left = bubEl.style.top = ''; } return; }
+    hv.copy(p.position); hv.y = 1.95 * p.scale.y; hv.project(cam);
+    const W = stage.clientWidth, H = stage.clientHeight, x = (hv.x + 1) / 2 * W, y = (1 - hv.y) / 2 * H;
+    if (hv.z > 1 || x < 0 || x > W){ bubEl.classList.remove('at'); return; }
+    const bw = bubEl.offsetWidth, bh = bubEl.offsetHeight;
+    bubEl.classList.add('at'); bubEl.style.left = Math.round(clamp(x + H * 0.11, 8, W - bw - 8)) + 'px'; bubEl.style.top = Math.round(clamp(y - bh * 0.2, 8, H - bh - 8)) + 'px';
+  }
+  // tap someone in the hall to see who they are
+  const whoEl = document.createElement('div'); whoEl.id = 'whois'; whoEl.hidden = true; whoEl.setAttribute('role', 'status'); stage.appendChild(whoEl);
+  const pv = new T.Vector3(), pv2 = new T.Vector3();
+  function whoAt(cx, cy){
+    const W = stage.clientWidth, H = stage.clientHeight; let best = null, bd = 1e9;
+    for (const p of folk){
+      if (!p.visible || p.parent !== scene) continue;
+      p.getWorldPosition(pv); const d = pv.distanceTo(cam.position);
+      pv2.copy(pv); pv2.y += 1.95 * p.scale.y; pv.project(cam); pv2.project(cam); if (pv.z > 1) continue;
+      const x = (pv.x + 1) / 2 * W, yb = (1 - pv.y) / 2 * H, yt = (1 - pv2.y) / 2 * H, hw = (yb - yt) * 0.2;
+      if (cx > x - hw && cx < x + hw && cy > yt && cy < yb && d < bd){ best = p; bd = d; }
+    }
+    return best;
+  }
+  function whoInfo(p){
+    const u = p.userData, c = u.cc;
+    if (c){ const mn = typeof mannerOf === 'function' ? mannerOf(c.who) : null, i = counterQueue().indexOf(c);
+      return { name: c.who.name + (c.who.age ? ', ' + c.who.age : ''), sub: (c.label || '') + (i === 0 ? ' · at the counter' : i > 0 ? ` · ${i === 1 ? 'next' : i + 1 + 'th'} in the queue` : ''), more: mn ? `${mn.name}. ${mn.text}` : '' }; }
+    if (u.visitWho) return { name: u.visitWho.name + ', ' + u.visitWho.age, sub: 'Came back to see you', more: '' };
+    if (u.role === 'Inspector') return { name: 'Inspector from the regulator', sub: 'Regulator: ' + regStatus()[0], more: 'Here because the regulator is worried about the bank.' };
+    if (u.role === 'Board member') return { name: 'Board member', sub: 'Board confidence: ' + (S.board ? boardBand(Math.round(S.board.conf)) : '—'), more: 'Walking the floor to see how things are run.' };
+    if (u.role === 'Customer') return { name: 'Customer', sub: 'Just in to bank', more: u.mood === 'cross' ? 'Not happy with the bank.' : u.mood === 'happy' ? 'Happy with the bank.' : '' };
+    return { name: u.role || 'Staff', sub: 'Counting House staff', more: '' };
+  }
+  canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, p = whoAt(x, y);
+    if (!p){ whoEl.hidden = true; return; }
+    const w = whoInfo(p); whoEl.innerHTML = `<b>${escH(w.name)}</b><span>${escH(w.sub)}</span>${w.more ? `<p>${escH(w.more)}</p>` : ''}`; whoEl.hidden = false;
+    whoEl.style.left = Math.round(clamp(x - 110, 8, stage.clientWidth - 228)) + 'px'; whoEl.style.top = Math.round(clamp(y - whoEl.offsetHeight - 14, 8, stage.clientHeight - whoEl.offsetHeight - 8)) + 'px';
+    clearTimeout(whoEl.t); whoEl.t = setTimeout(() => { whoEl.hidden = true; }, 4200);
+    if (p.userData.front){ const md = $('#mainDoc'); if (md){ md.classList.remove('flash'); void md.offsetWidth; md.classList.add('flash'); } }
+  });
+  const escH = v => String(v).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]);
 
   // wealth lounge (shown once the wealth arm exists)
   const lounge = new T.Group(); lounge.position.set(3.5, 0, 1.4); lounge.visible = false; scene.add(lounge);
@@ -373,7 +531,7 @@ const Scene = (() => {
     const vf = hdeg => clamp(T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(hdeg) / 2) / Math.max(a, 0.5))), 34, 76);
     if (mode === 'booth'){ want.pos.set(0, 1.76, -2.75); want.tgt.set(0, 1.12, 2.2); want.fov = vf(a < 1.2 ? 52 : 58); }
     else { const tall = a < 1.15; want.pos.set(0, tall ? 6.4 : 6.2, tall ? 10.4 : 10.2); want.tgt.set(0, tall ? 1.7 : 1.2, -1.8); want.fov = a > 2.6 ? 30 : Math.max(vf(64), a > 1.6 ? 46 : 0); if (a > 2.6) want.tgt.y = 1.9; }
-    tellers[1].visible = mode !== 'booth'; greeterP.visible = mode !== 'booth' && !!sceneNow.refurb; analystP.visible = mode !== 'booth' && !!sceneNow.analyst; front.visible = mode === 'booth'; faceLight.intensity = (mode === 'booth' ? 1.6 : 0.6) * (ENV < 1 ? 0.62 : 1);
+    tellers[1].visible = mode !== 'booth'; warm.intensity = mode === 'booth' ? 0.6 : 0.78; greeterP.visible = mode !== 'booth' && !!sceneNow.refurb; analystP.visible = mode !== 'booth' && !!sceneNow.analyst; front.visible = mode === 'booth'; faceLight.intensity = (mode === 'booth' ? 1.6 : 0.6) * (ENV < 1 ? 0.62 : 1);
     const ab = $('#app'); if (ab) ab.dataset.booth = mode === 'booth' ? '1' : '';
   }
   function resize(){
@@ -389,11 +547,14 @@ const Scene = (() => {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; const t = (now - t0) / 1000;
     if (!checked && !document.hidden && !paused && stage.clientWidth && raw < 1){ perfN++; perfT += raw;
       if (perfN === 150){ checked = true;
-        if (perfT / perfN > 0.036){ renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); resize(); } } }
+        if (perfT / perfN > 0.036){ stage.classList.add('lowfx'); renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); resize(); } } }
     if (!document.hidden && !paused){
       // people
       for (const [, p] of people) step(p, dt, t);
-      for (let i = leaving.length - 1; i >= 0; i--){ const p = leaving[i]; step(p, dt, t); if (!p.userData.via && p.userData.wait <= 0 && p.position.distanceTo(p.userData.t) < 0.3){ scene.remove(p); leaving.splice(i, 1); } }
+      for (let i = leaving.length - 1; i >= 0; i--){ const p = leaving[i]; step(p, dt, t); if (!p.userData.via && p.userData.wait <= 0 && p.position.distanceTo(p.userData.t) < 0.3){ drop(p); leaving.splice(i, 1); } }
+      for (const p of extras) step(p, dt, t); for (const p of visitors) step(p, dt, t);
+      if (inspector.visible) step(inspector, dt, t); if (boardP.visible) step(boardP, dt, t);
+      hallLife(dt);
       { const goal = 540 + (sceneNow.day || 0) * 480; clockMin += (goal - clockMin) * Math.min(1, dt * 1.6); const mn = clockMin % 60, hr = Math.floor(clockMin / 60) % 12; minute.rotation.z = -mn / 60 * Math.PI * 2; hour.rotation.z = -(hr + mn / 60) / 12 * Math.PI * 2; }
       if (front.visible && (sceneNow.weather === 'rain' || sceneNow.weather === 'snow') && now - lastWin > 120 && !reduce){ lastWin = now; drawWindow(now); }
       tellers.forEach((p, i) => { p.userData.blink -= dt; shut(p, p.userData.blink < 0); if (p.userData.blink < -0.13) p.userData.blink = 2.5 + i + Math.random() * 3; });
@@ -404,14 +565,20 @@ const Scene = (() => {
       if (vaultSpin > 0){ vaultSpin = Math.max(0, vaultSpin - dt); const k = 1 - vaultSpin / 1.6; wheel.rotation.z = -k * Math.PI * 4; doorPivot.rotation.y = -Math.sin(k * Math.PI) * 0.55; }
       if (flashT > 0){ flashT = Math.max(0, flashT - dt); flash.intensity = flashT * 3; }
       for (let i = fallers.length - 1; i >= 0; i--){ const c = fallers[i]; c.userData.vy -= 14 * dt; c.position.y += c.userData.vy * dt; c.rotation.x += dt * 5; if (c.position.y < 1){ c.position.y = 1; c.userData.vy *= -0.3; } c.userData.life -= dt; if (c.userData.life <= 0){ scene.remove(c); fallers.splice(i, 1); } }
-      for (let i = dying.length - 1; i >= 0; i--){ const d = dying[i]; d.userData.dt += dt; d.rotation.z = Math.min(1.4, d.userData.dt * 2); d.position.y -= dt * 0.3; if (d.userData.dt > 1.2){ scene.remove(d); dying.splice(i, 1); } }
+      // the loan town is a pop-up book: new loans unfold from the page, loans in arrears lean, defaults fold flat, repaid ones shrink away
+      for (const [, g] of town){ const ud = g.userData;
+        if (ud.pop != null && ud.pop < 1){ ud.pop = reduce ? 1 : Math.min(1, ud.pop + dt * 1.6); const x = ud.pop - 1, e = 1 + 2.2 * x * x * x + 1.2 * x * x; g.rotation.x = -(1 - e) * Math.PI / 2; }
+        const lean = ud.status === 'arrears' ? 0.24 : 0; g.rotation.z += (lean - g.rotation.z) * Math.min(1, dt * 3); }
+      for (let i = dying.length - 1; i >= 0; i--){ const d = dying[i]; d.userData.dt += dt; const k = reduce ? 1 : Math.min(1, d.userData.dt * 1.6);
+        if (d.userData.status === 'arrears') d.rotation.x = -k * Math.PI / 2; else d.scale.setScalar(Math.max(0.01, 1 - k));
+        if (k >= 1 && d.userData.dt > (reduce ? 0 : 1.1)){ scene.remove(d); dying.splice(i, 1); } }
       // camera sway
       if (mode === 'hall' && !reduce) want.pos.x = Math.sin(t * 0.13) * 0.35;
       const k = snap || reduce ? 1 : Math.min(1, dt * 3.5); snap = false;
       cam.position.lerp(want.pos, k); target.lerp(want.tgt, k);
       if (Math.abs(cam.fov - want.fov) > 0.01){ cam.fov += (want.fov - cam.fov) * k; cam.updateProjectionMatrix(); }
       cam.lookAt(target);
-      if (stage.clientWidth){ Toons.updateAll(cam); renderer.render(scene, cam); }
+      if (stage.clientWidth){ Toons.updateAll(cam); renderer.render(scene, cam); anchorBubble(); }
     }
     requestAnimationFrame(frame);
   }
@@ -423,6 +590,7 @@ const Scene = (() => {
       u.wait -= dt; const k = 1 - Math.max(0, u.wait) / u.waitMax;
       if (u.react === 'nod'){ u.head.rotation.x = Math.sin(k * Math.PI * 4) * 0.2; p.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * 0.04; }
       else if (u.react === 'shake'){ u.head.rotation.y = Math.sin(k * Math.PI * 5) * 0.32; u.armP[0].rotation.z = -Math.sin(k * Math.PI) * 0.35; u.armP[1].rotation.z = Math.sin(k * Math.PI) * 0.35; }
+      else if (u.react === 'rummage'){ const w = Math.sin(k * Math.PI * 7); poseTo(u, w > 0 ? 1.2 : 0.35, w > 0 ? 0.35 : 1.2, dt * 2); u.head.rotation.x = 0.12; if (k > 0.7) Toons.hold(p, 'L', 'paper'); }
       else u.head.rotation.x = Math.sin(k * Math.PI * 2) * 0.08;
       if (u.wait <= 0){ u.head.rotation.set(0, 0, 0); u.armP[0].rotation.z = 0; u.armP[1].rotation.z = 0; p.position.y = 0; }
       return;
@@ -436,16 +604,24 @@ const Scene = (() => {
       u.legP[0].rotation.x = Math.sin(w) * 0.55; u.legP[1].rotation.x = -Math.sin(w) * 0.55;
       u.armP[0].rotation.x = -Math.sin(w) * 0.42; u.armP[1].rotation.x = Math.sin(w) * 0.42;
       if (u.knees){ u.knees[0].rotation.x = 0.06 + 0.6 * Math.max(0, Math.sin(w + 0.5)); u.knees[1].rotation.x = 0.06 + 0.6 * Math.max(0, -Math.sin(w + 0.5)); const e0 = 0; u.elbows[0].rotation.x = e0 - 0.32 * Math.max(0, Math.sin(w)); u.elbows[1].rotation.x = e0 - 0.32 * Math.max(0, -Math.sin(w)); }
-      p.position.y = Math.abs(Math.cos(w)) * 0.035;
-      u.head.rotation.y *= 0.9;
+      p.position.y = Math.abs(Math.cos(w)) * 0.035 * (u.bounce && !reduce ? 2.6 : 1);
+      u.head.rotation.y *= 0.9; u.sway = 0;
+      poseTo(u, u.tell === 'phone' ? 2.85 : u.huff ? 1.95 : 0, u.huff ? 1.95 : u.react === 'rummage' ? 1.2 : 0, dt);
     } else {
       if (u.via){ u.via = null; return; }
+      if (u.patrol){ u.dwell -= dt; if (u.dwell < 0){ u.pi = (u.pi + 1) % u.patrol.length; u.t.copy(u.patrol[u.pi]); u.dwell = 3 + Math.random() * 3; } }
+      if (u.visit){ const v = u.visit;
+        if (!v.said){ v.said = true; Toons.say(p, v.line, v.tone, 4.2); Toons.emote(p, v.emote, 3); setFace(p, v.tone === 'good' ? 'smile' : v.tone === 'bad' ? (v.emote === 'anger' ? 'frown' : 'worried') : 'neutral'); }
+        v.dwell -= dt; if (v.dwell < 0){ u.visit = null; u.t.copy(ENTRY); visitors.delete(p); leaving.push(p); } }
       for (const l of u.legP) l.rotation.x *= 0.8;
       if (u.knees){ for (const k of u.knees) k.rotation.x = k.rotation.x * 0.8 + 0.008; for (const e of u.elbows) e.rotation.x = e.rotation.x * 0.85; }
       u.armP[0].rotation.x = u.armP[0].rotation.x * 0.85 + Math.sin(t * 1.3 + u.phase) * 0.006; u.armP[1].rotation.x = u.armP[1].rotation.x * 0.85 - Math.sin(t * 1.3 + u.phase) * 0.006;
       p.position.y = 0;
-      const face = Math.atan2(0 - p.position.x, -1.75 - p.position.z); let dr = face - p.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rotation.y += dr * Math.min(1, dt * 4);
+      const fx = u.faceTo ? u.faceTo[0] : 0, fz = u.faceTo ? u.faceTo[1] : -1.75;
+      const face = Math.atan2(fx - p.position.x, fz - p.position.z); let dr = face - p.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rotation.y += dr * Math.min(1, dt * 4);
       u.lookT -= dt; if (u.lookT < 0){ u.look = u.front ? (Math.random() - 0.5) * 0.25 : (Math.random() - 0.5) * 1.3; u.lookT = 1.4 + Math.random() * 3; }
+      const [r, l] = u.role && u.role !== 'Customer' && u.role !== 'Inspector' && u.role !== 'Board member' ? [0, 0] : idlePose(p, u, dt, t);
+      poseTo(u, r, l, dt);
       u.head.rotation.y += (u.look - u.head.rotation.y) * Math.min(1, dt * 2.5);
       u.head.rotation.x = Math.sin(t * 0.9 + u.phase) * 0.03;
     }
@@ -493,7 +669,12 @@ const Scene = (() => {
     c.fillStyle = '#94aea5'; c.font = '500 20px "IBM Plex Mono", monospace'; c.textAlign = 'right'; c.fillText(f.board ? 'BOARD: ' + f.board.toUpperCase() : MONTHS[Math.min(S.month, 11)].toUpperCase() + ' ' + S.year, 552, 42);
     f.gauges.slice(0, 4).forEach((gg, i) => { const y = 78 + i * 58; c.textAlign = 'left'; c.fillStyle = '#e8efe9'; c.font = '600 22px Archivo, Arial Narrow, sans-serif'; c.fillText(gg.label.toUpperCase(), 24, y + 18); c.textAlign = 'right'; c.fillStyle = RSTAT[gg.status]; c.font = '600 26px "IBM Plex Mono", monospace'; c.fillText(gg.shown, 552, y + 18); c.fillStyle = 'rgba(148,174,165,.25)'; c.fillRect(24, y + 28, 528, 8); c.fillStyle = RSTAT[gg.status]; c.fillRect(24, y + 28, 528 * gg.fill, 8); });
     rwallT.needsUpdate = true;
-    f.seats.forEach((s, i) => { const { cv, tx, role } = plateT[i], x = cv.getContext('2d'); x.fillStyle = '#e9e3d2'; x.fillRect(0, 0, 256, 64); x.fillStyle = RSTAT[s.status]; x.fillRect(0, 0, 14, 64); x.fillStyle = '#1b1712'; x.font = '700 19px Archivo, Arial Narrow, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(role.toUpperCase(), 26, 24); x.fillStyle = '#5a5040'; x.font = '500 18px "IBM Plex Mono", monospace'; x.fillText(s.status === 'ok' ? 'No concerns' : s.status === 'watch' ? 'Watching' : 'Alarmed', 26, 48); tx.needsUpdate = true;
+    f.seats.forEach((s, i) => { const { cv, tx, role } = plateT[i], x = cv.getContext('2d'); x.fillStyle = '#e9e3d2'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#1b1712'; x.font = '700 18px Archivo, Arial Narrow, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(role.toUpperCase(), 52, 24); x.fillStyle = '#5a5040'; x.font = '500 17px "IBM Plex Mono", monospace'; x.fillText(s.status === 'ok' ? 'No concerns' : s.status === 'watch' ? 'Watching' : 'Alarmed', 52, 48);
+      // the status is a shape as well as a colour: a tick, an exclamation mark or a cross in a disc
+      x.beginPath(); x.arc(25, 32, 18, 0, Math.PI * 2); x.fillStyle = RSTAT[s.status]; x.fill(); x.strokeStyle = '#1b1712'; x.lineWidth = 2.5; x.stroke();
+      x.strokeStyle = '#1b1712'; x.lineWidth = 4.5; x.lineCap = 'round'; x.beginPath();
+      if (s.status === 'ok'){ x.moveTo(16, 33); x.lineTo(23, 40); x.lineTo(35, 25); } else if (s.status === 'watch'){ x.moveTo(25, 22); x.lineTo(25, 34); x.moveTo(25, 42); x.lineTo(25, 42.5); } else { x.moveTo(18, 25); x.lineTo(32, 39); x.moveTo(32, 25); x.lineTo(18, 39); }
+      x.stroke(); tx.needsUpdate = true;
       lamps[i].color.set(RSTAT[s.status]); lamps[i].emissive.set(RSTAT[s.status]); setFace(seatP[i], s.status === 'alarm' ? 'worried' : s.status === 'watch' ? 'neutral' : 'smile'); });
   }
   const cam2 = new T.PerspectiveCamera(46, 2.4, 0.1, 60);
@@ -577,6 +758,7 @@ const Scene = (() => {
 
   return {
     setPaused(v){ paused = !!v; if (!paused) last = performance.now(); },
+    get debug(){ return { folk, people, extras, visitors, inspector, boardP, mode }; },
     get isPaused(){ return paused; },
     sync(){
       tellers[0].visible = owned('cashier'); for (const wm of wallMats) wm.color.copy(lin(owned('refurb') ? 0x1f5246 : 0x15372f));
@@ -586,12 +768,12 @@ const Scene = (() => {
       const want = new Map();
       const legacyN = Math.ceil(S.legacy / 1200); for (let i = 0; i < legacyN; i++) want.set('L' + i, { kind:'legacy', status:'legacy' });
       for (const l of S.loans) want.set('N' + l.id, { kind: l.kind, status: l.status });
-      for (const [id, g] of town) if (!want.has(id)){ town.delete(id); const s = slots.find(s => s.used === id); if (s) s.used = null; if (id[0] === 'N'){ g.userData.dt = 0; dying.push(g); } else scene.remove(g); }
+      for (const [id, g] of town) if (!want.has(id)){ town.delete(id); const s = slots.find(s => s.used === id); if (s) s.used = null; if (id[0] === 'N'){ g.userData.dt = 0; g.rotation.z = 0; dying.push(g); } else scene.remove(g); }
       for (const [id, w] of want){
         let g = town.get(id);
-        if (!g){ const s = slots.find(s => !s.used); if (!s) continue; s.used = id; g = makeBuilding(w.kind, w.status); g.position.set(s.x, 0.9, s.z); g.rotation.y = ((s.x * 13 + s.z * 7) % 1) * 0.3; scene.add(g); town.set(id, g); if (id[0] === 'N'){ g.scale.setScalar(0.01); g.userData.grow = true; } }
+        if (!g){ const s = slots.find(s => !s.used); if (!s) continue; s.used = id; g = makeBuilding(w.kind, w.status); g.position.set(s.x, 0.9, s.z); g.rotation.order = 'YXZ'; g.rotation.y = ((s.x * 13 + s.z * 7) % 1) * 0.3; scene.add(g); town.set(id, g); if (id[0] === 'N'){ g.userData.pop = 0; g.rotation.x = -Math.PI / 2; } }
         if (w.kind !== 'legacy' && g.userData.roof && w.kind !== 'personal' && w.kind !== 'card') g.userData.roof.material = roofs[w.status] || roofs.current;
-        if (g.userData.grow){ g.scale.setScalar(1); g.userData.grow = false; }
+        g.userData.status = w.status;
       }
     },
     boards(){
@@ -605,39 +787,60 @@ const Scene = (() => {
       // who should be in the hall: upcoming physical cards from qi
       const upcoming = counterQueue().slice(0, QUEUE.length);
       const ids = new Set(upcoming.map(pkey));
-      for (const [id, p] of people) if (!ids.has(id)){ people.delete(id); p.userData.t.copy(ENTRY); p.userData.via = null; leaving.push(p); }
-      const winter = [10, 11, 0, 1].includes(S.month);
+      for (const [id, p] of people) if (!ids.has(id)){ people.delete(id); const u = p.userData; u.t.copy(ENTRY); u.via = null; u.front = false; leaving.push(p);
+        // ran out of time at the counter: they leave in a huff, and you can see it
+        if (u.cc && u.cc.done === 'walked' && !instant){ setFace(p, 'frown'); Toons.emote(p, 'anger', 2.2); setTell(p, null); u.huff = true; u.speed = (u.pace || 2.4) * 1.2; } }
+      const winter = [10, 11, 0, 1].includes(S.month), season = seasonNow();
       upcoming.forEach((c, slot) => {
         let p = people.get(pkey(c)); const q = QUEUE[slot];
-        if (!p){ p = makePerson({ hue:c.who.hue, age:c.who.age, winter, who:c.who }); if (instant) p.position.set(q[0], 0, q[1]); else { p.position.copy(ENTRY); p.userData.via = LANE_IN.clone(); } people.set(pkey(c), p); }
-        p.userData.t.set(q[0], 0, q[1]); p.userData.speed = p.userData.pace || 2.4; p.userData.front = slot === 0;
+        if (!p){ p = makePerson({ hue:c.who.hue, age:c.who.age, winter, season, who:c.who, card:c }); if (instant) p.position.set(q[0], 0, q[1]); else { p.position.copy(ENTRY); p.userData.via = LANE_IN.clone(); } people.set(pkey(c), p); }
+        p.userData.cc = c; p.userData.t.set(q[0], 0, q[1]); p.userData.speed = p.userData.pace || 2.4; p.userData.front = slot === 0;
+        setTell(p, tellOf(c, slot));
         const tm = p.userData.temper;
         setFace(p, slot === 0 && (WORRIED[c.kind] || tm === 'anxious' || tm === 'flustered') ? 'worried' : tm === 'cheerful' || tm === 'chatty' ? 'smile' : tm === 'brisk' && slot > 1 ? 'frown' : 'neutral');
       });
+      hallCast(); spot();
       alarmOn = S.queue.some(c => !c.done && ['fraud','aml','sanctions','liqshock','outage','funding','capital'].includes(c.kind));
     },
-    react(c, style, d){
+    react(c, style, d, k){
       const p = people.get(pkey(c));
       if (p){
-        people.delete(pkey(c)); const u = p.userData;
+        people.delete(pkey(c)); const u = p.userData; u.front = false; u.t.copy(ENTRY); u.via = LANE_OUT.clone(); leaving.push(p); lastServed = p;
+        if (k === 'verify' && c.h && c.h.imp){          // the impostor is found out and bolts for the door
+          setFace(p, 'worried'); Toons.emote(p, 'exclaim', 1.6); setTell(p, null); u.react = null; u.wait = 0; u.speed = 5.2; u.via = null; return;
+        }
         setFace(p, style === 'go' ? 'smile' : style === 'no' ? 'frown' : 'neutral');
-        u.react = style === 'go' ? 'nod' : style === 'no' ? 'shake' : 'hm'; u.wait = u.waitMax = reduce ? 0.01 : 1.15;
-        u.speed = style === "no" ? 1.8 : 2.6; u.front = false; u.t.copy(ENTRY); u.via = LANE_OUT.clone(); leaving.push(p);
+        u.react = style === 'go' ? 'nod' : style === 'no' ? 'shake' : k === 'docs' ? 'rummage' : 'hm'; u.wait = u.waitMax = reduce ? 0.01 : k === 'docs' ? 1.6 : 1.15;
+        u.speed = style === 'no' ? 1.8 : 2.6;
+        if (style === 'go'){ u.bounce = true; Toons.emote(p, 'heart', 2.2); }
+        if (style === 'no'){ const t = u.temper; Toons.emote(p, ['brisk', 'proud', 'wary', 'flustered'].includes(t) ? 'anger' : 'sweat', 2.2); u.huff = ['brisk', 'proud', 'wary'].includes(t); }
+        if (k === 'docs') Toons.emote(p, 'question', 1.4);
+        if (style !== 'go' && u.tell === 'relaxed') setTell(p, null);
       }
       if (d > 0.4) rain(Math.min(14, 3 + Math.round(d)));
       if (d < -0.4) flashT = 1;
     },
     monthTurn(){ vaultSpin = reduce ? 0 : 1.6; },
+    visit(events){ try { visit(events); } catch (e) { console.warn('visit', e); } },
+    // the trainer's face for the notes on the desk: the same cashier who stands at the middle window
+    trainer(){ if (!portraits.has('trainer')) try { portraits.set('trainer', Toons.portrait(specFor({ hue: 0.913, staff:true, age:40 }))); } catch (e) { return null; } return portraits.get('trainer'); },
     boardroom(w = 960, h = 400){
       try {
-        drawRoom(roomFacts()); room.visible = true; cam2.aspect = w / h; cam2.updateProjectionMatrix(); cam2.position.set(80, 2.0, 3.3); cam2.lookAt(80, 1.35, -1.8); Toons.updateAll(cam2, true);
+        const f = roomFacts(); drawRoom(f); room.visible = true; cam2.aspect = w / h; cam2.updateProjectionMatrix(); cam2.position.set(80, 2.0, 3.3); cam2.lookAt(80, 1.35, -1.8);
+        // the advisers who are worried say so, in a bubble over their seat
+        const notes = advisers(), said = [];
+        f.seats.forEach((st, i) => { if (st.status === 'ok') return; const n = notes.find(x => x.role === st.role && x.tone === 'alarm') || notes.find(x => x.role === st.role && x.tone === 'warn'); if (!n) return;
+          let t = String(n.text).split(/(?<=[.!?])\s/)[0]; if (t.length > 46){ t = t.slice(0, 44); t = t.slice(0, t.lastIndexOf(' ')) + '…'; }
+          Toons.say(seatP[i], t, st.status === 'alarm' ? 'bad' : null, 60, h / 400 * 1.25); said.push(seatP[i]); });
+        Toons.updateAll(cam2, true); for (const p of said) if (p.userData.bub) p.userData.bub.s.position.y += (said.indexOf(p) % 2) * 0.55;
         const cw = stage.clientWidth, ch = stage.clientHeight; renderer.setSize(w, h, false); renderer.render(scene, cam2); const u = canvas.toDataURL('image/jpeg', 0.82);
+        for (const p of said) Toons.say(p, null);
         room.visible = false; if (cw && ch) renderer.setSize(cw, ch, false); snap = true; return u;
-      } catch (e) { room.visible = false; return null; }
+      } catch (e) { room.visible = false; for (const p of seatP) Toons.say(p, null); return null; }
     },
     portrait(who){
       if (!who) return null;
-      const key = who.name + ':' + who.hue + ':' + who.age;
+      const key = who.name + ':' + who.hue + ':' + who.age + ':' + JSON.stringify(who.look || null);
       if (portraits.has(key)) return portraits.get(key);
       try {
         const u = Toons.portrait(specFor({ hue:who.hue, age:who.age, who }));
@@ -645,7 +848,7 @@ const Scene = (() => {
         portraits.set(key, u); return u;
       } catch (e) { return null; }
     },
-    setView(m, instant){ if (m !== mode){ mode = m; preset(); if (instant) snap = true; } },
+    setView(m, instant){ if (m !== mode){ mode = m; preset(); spot(); if (instant) snap = true; } },
     snapshot(){ try { const pm = mode; mode = 'hall'; preset(); cam.aspect = 1.6; cam.position.copy(want.pos); target.copy(want.tgt); cam.fov = 46; cam.updateProjectionMatrix(); cam.lookAt(target); const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(960, 600, false); Toons.updateAll(cam, true); renderer.render(scene, cam); const u = canvas.toDataURL('image/jpeg', 0.8); renderer.setSize(w, h, false); cam.aspect = w / h; mode = pm; preset(); snap = true; return u; } catch (e) { return null; } },
   };
 })();

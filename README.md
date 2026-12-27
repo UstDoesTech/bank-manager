@@ -71,6 +71,32 @@ mirrored for someone seen from behind or walking left. The game animates the sam
 shoulders, elbows, head), and the cut-out reads them to swing its legs and arms and turn or nod its head; a soft blob on
 the floor is the shadow. The ID photos on documents, in the inbox and on customer cards are drawn from the same parts.
 
+### Reading the hall
+
+The people show what the papers say, so a glance at the hall tells you as much as the text:
+
+- **Body language.** Each customer stands by their manner: a brisk one checks their watch, an anxious one wrings their
+  hands and glances at the door, a proud one stands hands on hips, a wary one folds their arms, a flustered one
+  rummages. A payment customer shows the cashier's note: on the phone, looking over their shoulder, fidgeting and
+  sweating, relaxed, or holding the invoice. Other customers are sometimes on the phone while they queue too, so a
+  phone alone proves nothing.
+- **Faces.** The ID strip shows the photo on the document beside a close-up of the person at the counter. On an account
+  application, "Faces from earlier applications" lists the applicants you decided this game with your decision (kept on
+  this device), so a face that comes back can be spotted by eye.
+- **Reactions.** Approved customers smile and bounce out; declined ones huff or slump; asked for documents, they rummage
+  and a payslip slides over the counter; a caught impostor bolts for the door; someone who runs out of patience storms
+  out. After the month's accounts, people you dealt with come back to thank you or to say they are struggling.
+- **How the bank is doing.** Queuing customers think about the wait (a face in a thought bubble, happy to cross); a few
+  extra customers stand about, more of them and happier when trust is high, grumbling when it is low; an inspector with
+  a clipboard walks the floor when the regulator is worried; a board member does the same when the board is losing
+  faith. The loan town is a pop-up book: new loans unfold, loans in arrears lean, defaults fold flat. Customers carry
+  umbrellas in the rain, wear sunglasses on clear summer days and Christmas jumpers in December.
+- **Less reading.** The customer's words sit in a speech bubble beside their head; the trainer's note has the trainer's
+  face and marks the fields it talks about; worried advisers speak up in the meeting room, and the name plates show a
+  tick, an exclamation mark or a cross as well as a colour. Tap anyone in the hall to see who they are.
+- **Comfort.** With reduced motion set on the device, flips, bobbing and pop-ups are instant. The hall has a light
+  papercraft finish (card grain, a vignette and a slight tilt-shift blur), dropped on slow devices.
+
 ## 3D models
 
 The hall, the front of the hall, the wealth lounge, the upgrade furniture, the boardroom, the coins, the gilts and the loan

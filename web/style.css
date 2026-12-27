@@ -520,3 +520,56 @@ input[type="range"]{width:100%;accent-color:var(--brass)}
 .photo em.goatee{top:44px;width:10px;height:10px;margin-left:-5px}
 .photo .gl{position:absolute;left:50%;top:28px;width:26px;height:7px;margin-left:-13px;border:2px solid #1c1714;border-radius:4px;box-sizing:border-box}
 .photo i.hj{z-index:1;width:26px;height:30px;margin-left:-13px;top:20px}
+
+/* ---------- the hall as a papercraft diorama: card grain, a vignette and a tilt-shift blur at the top and bottom ---------- */
+#dio{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 48%,transparent 58%,rgba(24,14,6,.34) 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E")}
+#dio .ts{position:absolute;left:0;right:0;height:20%;-webkit-backdrop-filter:blur(1.4px);backdrop-filter:blur(1.4px)}
+#dio .t{top:0;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
+#dio .b{bottom:0;-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000)}
+#app[data-booth="1"] #dio .ts,#stage.lowfx #dio .ts{display:none}
+#app[data-booth="1"] #dio{background:radial-gradient(ellipse 80% 75% at 50% 45%,transparent 62%,rgba(24,14,6,.26) 100%)}
+
+/* the customer's words, beside their head when there is room (Scene.js places it) */
+#bubble.at{border-radius:14px;max-width:min(46%,360px);animation:none;border:2px solid #2b211c;box-shadow:3px 4px 0 rgba(20,12,6,.35)}
+#bubble.at::before{content:"";position:absolute;left:-12px;top:16px;border:7px solid transparent;border-right:9px solid #2b211c;border-left:0}
+#bubble.at::after{content:"";position:absolute;left:-8px;top:18px;border:5px solid transparent;border-right:7px solid var(--paper);border-left:0}
+
+/* who someone is, when you tap them in the hall */
+#whois{position:absolute;z-index:6;width:220px;background:var(--paper);color:var(--ink);border:2px solid #2b211c;border-radius:10px;padding:7px 10px 8px;box-shadow:3px 4px 0 rgba(20,12,6,.35);font-size:calc(13px*var(--ts));line-height:1.35;animation:fade .2s}
+#whois b{display:block;font-size:calc(13.5px*var(--ts))}
+#whois span{display:block;color:var(--ink-soft);font-size:calc(12px*var(--ts))}
+#whois p{margin:4px 0 0}
+#mainDoc.flash{animation:docflash .9s}
+@keyframes docflash{30%{box-shadow:0 0 0 4px var(--brass)}}
+
+/* the ID photo beside a close-up of the face at the counter */
+.idstrip.two{grid-template-columns:70px 70px minmax(0,1fr)}
+.idstrip figure{margin:0;display:grid;gap:3px;justify-items:center}
+.idstrip figcaption{font-size:calc(10px*var(--ts));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);text-align:center;line-height:1.1}
+@media (max-width:420px){.idstrip.two{grid-template-columns:60px 60px minmax(0,1fr);gap:8px}.idstrip.two .photo{width:60px;height:72px}}
+
+/* the trainer: a face beside the note, and a paper arrow on the fields the note is about */
+.nline.coach{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start}
+.nline.coach .trainer{grid-row:span 2;width:44px;height:52px;object-fit:cover;border-radius:6px;background:#a9bccd;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);rotate:-3deg}
+.f.hl{background:rgba(243,214,90,.32);border-radius:5px;box-shadow:0 0 0 2px rgba(201,162,39,.55)}
+.f.hl dt{position:relative}
+.f.hl .arrow{display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:-1px;background:#c9a227;clip-path:polygon(0 30%,55% 30%,55% 0,100% 50%,55% 100%,55% 70%,0 70%)}
+
+/* the stamp: inkier, with a little texture */
+.mark{text-shadow:0 0 1px currentColor;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.55' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 2.1'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.55' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 2.1'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.88}
+
+/* asking for documents: a payslip slides across the counter */
+.slip{position:absolute;right:14px;top:18%;width:120px;height:86px;background:#fbf8f1;border:1px solid #c9c2b0;border-radius:3px;box-shadow:2px 3px 6px rgba(0,0,0,.25);padding:7px 9px;display:grid;align-content:start;gap:6px;rotate:4deg;animation:slip 2.6s ease both;pointer-events:none}
+.slip b{font-size:calc(11px*var(--ts));letter-spacing:.06em;text-transform:uppercase;color:#3b62a8}
+.slip i{display:block;height:4px;background:#c9c2b0;border-radius:2px}
+.slip i:nth-child(3){width:70%}
+@keyframes slip{0%{transform:translate(140%,-30%) rotate(18deg);opacity:0}25%,80%{transform:none;opacity:1}100%{transform:translate(0,-10px);opacity:0}}
+
+/* faces from earlier account applications */
+.faces{margin-top:4px;border-top:1px dashed var(--line-paper,#c9c2b0);padding-top:6px}
+.faces summary{cursor:pointer;font-size:calc(12.5px*var(--ts));font-weight:700;color:var(--ink-soft)}
+.faces .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-top:8px}
+.faces figure{margin:0;display:grid;justify-items:center;gap:3px;text-align:center}
+.faces figcaption{font-size:calc(11px*var(--ts));line-height:1.2}
+.faces figcaption b{display:block;font-weight:700}
+.faces figcaption span{font-weight:700;letter-spacing:.04em}

@@ -146,7 +146,7 @@ const SKIN_C = ['#f1c9a5','#d8a47f','#b07a52','#8a5a3c','#5c3b28','#e6b98f'], CL
 // The passport-style photo on an ID document. With the characters option it follows the person's look.
 const hexC = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
 function photoHTML(who){
-  // Once the 3D people are loaded, the photo is the person themselves, photographed in a little studio.
+  // With the 3D scene running, the photo is the person themselves, drawn in the same papercraft style as the hall.
   const shot = A3 => A3 && typeof Scene !== 'undefined' && Scene.portrait ? Scene.portrait(who) : null;
   const h = who.hue || 0.5, A = appearance(who), src = shot(A);
   if (src) return `<div class="photo photo-3d"><img src="${src}" alt=""></div>`;
@@ -160,7 +160,21 @@ function photoHTML(who){
   const body = `<b style="background:${hexC(A.top)}${A.build === 2 ? ';left:4px;right:4px' : A.build === 0 ? ';left:12px;right:12px' : ''}"></b>`;
   return `<div class="photo" style="background:#a9bccd">${body}${A.hat === 'hijab' ? hat : ''}${back}${face}${beard}${top}${A.hat !== 'hijab' ? hat : ''}${A.specs ? '<span class="gl"></span>' : ''}</div>`;
 }
-function fieldHTML(f){ return `<div class="f${f.w ? ' wide' : ''}"><dt>${termBtn(esc(f.l), f.t)}</dt><dd>${esc(f.v)}</dd></div>`; }
+let hlSet = null;     // the fields the trainer's note talks about, marked on the sheet while it is laid out
+function fieldHTML(f){ const hl = hlSet && hlSet.has(f.l); return `<div class="f${f.w ? ' wide' : ''}${hl ? ' hl' : ''}"><dt>${hl ? '<i class="arrow" aria-hidden="true"></i>' : ''}${termBtn(esc(f.l), f.t)}</dt><dd>${esc(f.v)}</dd></div>`; }
+// which fields a trainer's note mentions: a label's main word (or an abbreviation such as ID or LTV) appearing in the note
+const HL_STOP = new Set(['your', 'with', 'what', 'their', 'total', 'will', 'from', 'this', 'that', 'they', 'first', 'usual', 'wants', 'asking', 'rule', 'thumb']);
+function coachFields(c){
+  if (!c.coach) return null;
+  const txt = c.coach, low = txt.toLowerCase(), out = new Set();
+  for (const f of c.fields){
+    if (f.l === 'Manner' || f.l === 'Trainer') continue;
+    const ws = f.l.split(/[^A-Za-z]+/).filter(Boolean);
+    const hit = ws.some(w => /^[A-Z]{2,4}$/.test(w) ? new RegExp('\\b' + w + '\\b').test(txt) : w.length >= 4 && !HL_STOP.has(w.toLowerCase()) && new RegExp('\\b' + w.toLowerCase().slice(0, 6)).test(low));
+    if (hit) out.add(f.l);
+  }
+  return out.size ? out : null;
+}
 function docHTML(c, d, i){
   const ref = `No. ${c.ref}`;
   if (d.s === 'id'){
@@ -174,14 +188,19 @@ function docHTML(c, d, i){
 const idWho = c => c.idLook ? Object.assign({}, c.who, { look: c.idLook }) : c.who;
 function idStrip(c, d){
   const h = c.who.hue || 0.5, born = S.year - (c.who.age || 40);
-  const photo = photoHTML(idWho(c));
+  const photo = photoHTML(idWho(c)), face = c.phys && c.who.look ? photoHTML(c.who) : '';
+  // the ID photo beside a close-up of the person at the counter, so the two can be compared by eye
+  if (face) return `<div class="idstrip two"><figure>${photo}<figcaption>ID photo</figcaption></figure><figure>${face}<figcaption>At the counter</figcaption></figure><dl class="db">`
+    + `<div class="f"><dt>${esc(d.t)}</dt><dd>UK ${String(c.ref).padStart(4, '0')}${String(c.id).padStart(5, '0')}</dd></div><div class="f"><dt>Born</dt><dd>${born}</dd></div>${d.rows.map(fieldHTML).join('')}</dl></div>`;
   return `<div class="idstrip">${photo}<dl class="db"><div class="f"><dt>${esc(d.t)}</dt><dd>UK ${String(c.ref).padStart(4, '0')}${String(c.id).padStart(5, '0')}</dd></div><div class="f"><dt>Born</dt><dd>${born}</dd></div>${d.rows.map(fieldHTML).join('')}</dl></div>`;
 }
 function layDocs(c, mark){
   deskFor = c.id;
   const box = $('#docsIn'), docs = buildDocs(c);
   const idd = docs.find(d => d.s === 'id'), notes = docs.filter(d => d.s === 'note'), secs = docs.filter(d => d.s !== 'note' && d.s !== 'id');
-  const note = d => `<div role="note" class="nline${d.coach ? ' coach' : ''}"><b>${esc(d.t)}</b>${d.rows.map(f => `<p>${d.coach ? '' : `<span class="nl">${termBtn(esc(f.l), f.t)}</span> `}${esc(f.v)}</p>`).join('')}</div>`;
+  const tr = typeof Scene !== 'undefined' && Scene.trainer ? Scene.trainer() : null;
+  const note = d => `<div role="note" class="nline${d.coach ? ' coach' : ''}">${d.coach && tr ? `<img class="trainer" src="${tr}" alt="">` : ''}<b>${esc(d.t)}</b>${d.rows.map(f => `<p>${d.coach ? '' : `<span class="nl">${termBtn(esc(f.l), f.t)}</span> `}${esc(f.v)}</p>`).join('')}</div>`;
+  hlSet = coachFields(c);
   box.innerHTML = `<article class="sheet" id="mainDoc">
     <header class="sh-head"><span>${esc(c.label)}</span><span class="sh-ref">No. ${c.ref}</span></header>
     <div class="sh-who"><strong>${nameHTML(c)}${c.who.age ? ', ' + c.who.age : ''}</strong><span>${esc(c.who.sub)}</span></div>
@@ -189,9 +208,25 @@ function layDocs(c, mark){
     ${secs.map((d, i) => d.rows.length ? `<section class="sec">${i ? `<h2>${esc(d.t)}</h2>` : ''}<dl class="db">${d.rows.map(fieldHTML).join('')}</dl></section>` : '').join('')}
     ${notes.map(note).join('')}
     ${mark ? `<div class="mark still st-${mark.s}">${esc(mark.st)}</div>` : ''}
+    ${c.kind === 'onboard' ? facesHTML(c) : ''}
   </article>${(() => { const w = counterQueue().filter(x => x.id !== c.id).length, m = inboxActions().filter(x => !x.done).length; return w || m ? `<p class="qline">${w ? w + ' more waiting at the counter' : ''}${w && m ? ' · ' : ''}${m ? m + ' in your inbox need a reply' : ''}</p>` : ''; })()}`;
+  hlSet = null;
   box.style.height = '';
   $('#docs').scrollTop = 0;
+}
+// Faces from account applications you decided at the counter this game, with what you decided, so a face that comes back
+// can be spotted by eye. Kept on this device only; it holds nothing the game had not already shown you.
+const FACES_N = 12;
+function facesKey(){ return 'bm-faces-' + (S.seed || 0); }
+function facesGet(){ try { return JSON.parse(localStorage.getItem(facesKey()) || '[]'); } catch (e) { return []; } }
+function facesAdd(c, o){
+  if (c.kind !== 'onboard' || !c.who || !c.who.look) return;
+  const L = facesGet().filter(f => f.id !== c.id); L.unshift({ id: c.id, name: c.who.name, age: c.who.age, hue: c.who.hue, look: c.who.look, pick: o.st || o.l, s: o.s, m: S.month });
+  try { localStorage.setItem(facesKey(), JSON.stringify(L.slice(0, FACES_N))); } catch (e) {}
+}
+function facesHTML(c){
+  const L = facesGet().filter(f => f.id !== c.id); if (!L.length) return '';
+  return `<details class="faces"><summary>Faces from earlier applications (${L.length})</summary><div class="wall">${L.map(f => `<figure>${photoHTML({ name: f.name, age: f.age, hue: f.hue, look: f.look })}<figcaption><b>${esc(f.name)}</b><span class="st-${f.s}">${esc(f.pick)} · ${MONTHS[f.m].slice(0, 3)}</span></figcaption></figure>`).join('')}</div></details>`;
 }
 
 function bubble(c, lines){
@@ -238,7 +273,9 @@ function stampIt(c, i){
   const md = $('#mainDoc'); if (md){ const pr = document.createElement('div'); pr.className = 'press'; md.appendChild(pr); setTimeout(() => pr.remove(), 700); const mk = document.createElement('div'); mk.className = 'mark st-' + o.s; mk.style.animationDelay = reduce ? '0s' : '.25s'; mk.textContent = o.st || 'DONE'; md.appendChild(mk); }
   Snd.play('stamp', reduce ? 0 : 250); try { navigator.vibrate && navigator.vibrate(14); } catch (e) {}
   const dp = metrics().profit - before.profit;
-  Scene.react(c, o.s, dp); Scene.sync(); if (c.kind.startsWith('wm')) Scene.boards();
+  Scene.react(c, o.s, dp, o.k); Scene.sync(); if (c.kind.startsWith('wm')) Scene.boards();
+  facesAdd(c, o);
+  if (o.k === 'docs' && md){ const sl = document.createElement('div'); sl.className = 'slip'; sl.setAttribute('aria-hidden', 'true'); sl.innerHTML = '<b>Payslip</b><i></i><i></i><i></i>'; md.appendChild(sl); setTimeout(() => sl.remove(), reduce ? 1200 : 2600); }
   if (Math.abs(dp) >= 0.05) floatText(fmt(dp, true), dp > 0);
   if (dp >= 0.5) Snd.play('coin', 520); else if (o.s === 'no') Snd.play('bad', 650);
   served = { c, o, out };
@@ -327,7 +364,7 @@ function closeBooks(){
   const prevMonth = S.month, prevYear = S.year;
   const rep = dispatch({ type:"closeMonth" });
   served = null; openKey = null; $('#app').dataset.msg = '';
-  Scene.sync(); Scene.monthTurn(); Scene.setCard(); hud(true); save();
+  Scene.sync(); Scene.monthTurn(); Scene.setCard(); Scene.visit(rep.events); hud(true); save();
   Snd.play('vault'); Snd.play(rep.profit >= 0 ? 'coin' : 'bad', 700); Snd.play('mail', 1300);
   const L = rep.pl, rows = plRows(L), mm = monthMoves(rep);
   const m = metrics();
