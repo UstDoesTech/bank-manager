@@ -85,7 +85,7 @@ function rivalsSync(monthly){
 function rivalFacts(){
   const V = S.rivals; if (!V || !V.intro) return { live: false, banks: [], note: null };
   const rows = V.list.map(x => ({ key: x.key, name: x.name, style: x.style, saver: x.saver, mort: rr(S.base + x.spread), dep: x.dep, us: false }));
-  rows.push({ key: 'us', name: 'Counting House', style: 'You', saver: S.savRate, mort: rr(S.base + S.policy.pricing.mortgageSpread), dep: Math.round(S.deposits), us: true });
+  rows.push({ key: 'us', name: `${bankName()}`, style: 'You', saver: S.savRate, mort: rr(S.base + S.policy.pricing.mortgageSpread), dep: Math.round(S.deposits), us: true });
   const tot = rows.reduce((a, x) => a + x.dep, 0); rows.forEach(x => { x.share = x.dep / tot; });
   const rv = rows.filter(x => !x.us), best = rv.reduce((a, x) => x.saver > a.saver ? x : a), cheap = rv.reduce((a, x) => x.mort < a.mort ? x : a), us = rows[rows.length - 1];
   return { live: true, banks: rows, since: V.intro, bestSaver: { name: best.name, rate: best.saver }, cheapestMortgage: { name: cheap.name, rate: cheap.mort },
@@ -685,6 +685,28 @@ function card(kind, o){ return Object.assign({ id: S.nextId++, kind, ref: String
 
 function stake(earn, loss){ return F('Money at stake', `Earns +${full(earn)}/yr · default costs ~${full(Math.max(0.5, loss))}`, 'Money at stake', true); }
 const RETAIN = { mortgage:0.1, personal:0.4, card:0.5, business:0.35 };
+/* ---- the bank's own name and colours, chosen by the player (cosmetic: nothing else depends on them) ---- */
+const BANK_DEFAULT = 'Counting House';
+const BRAND_SCHEMES = ['heritage', 'navy', 'claret', 'teal', 'plum', 'graphite', 'royal'];
+// A name of 2 to 28 letters, digits, spaces and & ' . , - (any alphabet); anything else gives null.
+function cleanBrand(b){
+  if (!b || typeof b !== 'object') return null;
+  const name = typeof b.name === 'string' ? b.name.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+  const okName = name.length >= 2 && name.length <= 28 && /^[\p{L}\p{N}][\p{L}\p{N} &'’.,-]*$/u.test(name);
+  const taken = [BANK_DEFAULT, 'Bank of England', ...RIVALS.map(r => r.name)].some(n => n.toLowerCase() === name.toLowerCase()) && name !== BANK_DEFAULT;
+  const ok = okName && !taken;
+  const scheme = BRAND_SCHEMES.includes(b.scheme) ? b.scheme : 'heritage';
+  if (!ok && scheme === 'heritage' && name !== BANK_DEFAULT) return null;
+  return { name: ok ? name : BANK_DEFAULT, scheme };
+}
+const bankName = () => (S && S.brand && S.brand.name) || BANK_DEFAULT;
+function rebrand(b){
+  const nb = cleanBrand(b), given = b && typeof b.name === 'string' ? b.name.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+  if (!nb || nb.name !== given || nb.scheme !== b.scheme) throw new Error('not a valid name or colour scheme');      // a rebrand takes the name as typed, or nothing
+  const was = bankName(); S.brand = nb;
+  if (nb.name !== was) news(3, `${was} becomes ${nb.name}`, 'The bank has a new name over the door, and new colours inside.');
+  return nb;
+}
 function news(w, head, body){ (S.news = S.news || []).push({ w, head, body: body || '', m: S.month }); }
 function analyst(pd){ if (!S.up || !S.up.analyst) return null; const v = pd * Math.exp(gauss(0, 0.35)); return F('Analyst view', v < 0.02 ? 'Low risk' : v < 0.065 ? 'Medium risk' : 'High risk', 'Analyst view'); }
 /* loans */
@@ -974,7 +996,7 @@ gen.onboard = (o = {}) => {
 };
 res.onboard = (c, k) => {
   const h = c.h, nm = first(h.name);
-  const mule = () => later(ri(1, 3), { text:`${h.name}'s account was used as a money mule. Scam victims' money passed through it; you paid your share of their refunds.`, cash: -rf(6, 24) * 0.5, key:'redress', comp:-6, trust:-1, tone:'bad', fine:true, news:[3, 'Scam cash laundered through local bank accounts', `Police say money stolen from scam victims passed through an account opened at Counting House by ${h.name}.`] });
+  const mule = () => later(ri(1, 3), { text:`${h.name}'s account was used as a money mule. Scam victims' money passed through it; you paid your share of their refunds.`, cash: -rf(6, 24) * 0.5, key:'redress', comp:-6, trust:-1, tone:'bad', fine:true, news:[3, 'Scam cash laundered through local bank accounts', `Police say money stolen from scam victims passed through an account opened at ${bankName()} by ${h.name}.`] });
   const open = (d, text) => { custDep(c, d, fv(c, 'Product') === 'Easy-access saver' ? 'easy_access' : 'current_account'); S.stats.customers++; say(text); if (h.bad) mule(); else dT(1); };
   if (k === 'open') open(h.dep, `Account open. ${nm} leaves with a card on order.`);
   if (k === 'docs') {
@@ -1130,11 +1152,11 @@ res.app = (c, k) => {
   const h = c.h, nm = first(h.name);
   if (k === 'send'){
     const sent = custPay(h.name, h.amt, 'Payment to a new payee, made in branch');
-    if (h.scam){ say(`It was a scam. ${nm} reported it a week later. You refunded them; the receiving bank paid half.`, 'bad'); if (sent) custRefund(c, h.amt / 2, 'redress', 'Refund share', 'Scam refund: half, the rest from the receiving bank', sent); else money('redress', -h.amt / 2, 'Refund share'); dT(-2); S.stats.scamMiss++; news(3, `Scam victim lost ${fmt(h.amt)} after branch visit`, `${h.name} sent the money in person at Counting House. The bank has refunded them.`); }
+    if (h.scam){ say(`It was a scam. ${nm} reported it a week later. You refunded them; the receiving bank paid half.`, 'bad'); if (sent) custRefund(c, h.amt / 2, 'redress', 'Refund share', 'Scam refund: half, the rest from the receiving bank', sent); else money('redress', -h.amt / 2, 'Refund share'); dT(-2); S.stats.scamMiss++; news(3, `Scam victim lost ${fmt(h.amt)} after branch visit`, `${h.name} sent the money in person at ${bankName()}. The bank has refunded them.`); }
     else { say(`Payment sent. ${nm} thanks the cashier.`); dT(1); }
   }
   if (k === 'stop'){
-    if (h.scam){ say(`Police arrived within 20 minutes. The "adviser" on the phone hung up. ${nm} is shaken but keeps ${full(h.amt)}.`, 'good'); dT(4); S.stats.scamStop++; news(4, `Cashier stops customer losing ${fmt(h.amt)} to scam`, `Staff at Counting House called police when ${h.name}, ${c.who.age}, tried to send ${full(h.amt)} while on the phone to a fraudster.`); }
+    if (h.scam){ say(`Police arrived within 20 minutes. The "adviser" on the phone hung up. ${nm} is shaken but keeps ${full(h.amt)}.`, 'good'); dT(4); S.stats.scamStop++; news(4, `Cashier stops customer losing ${fmt(h.amt)} to scam`, `Staff at ${bankName()} called police when ${h.name}, ${c.who.age}, tried to send ${full(h.amt)} while on the phone to a fraudster.`); }
     else { say(`It was genuine. ${nm} sent it the next day and was not pleased about the wait.`, 'bad'); dT(-2); }
   }
 };
@@ -1174,9 +1196,9 @@ res.aml = (c, k) => {
     if (h.guilty) later(1, { text:`After your call, ${h.name} emptied the account the same day. You may have tipped them off.`, comp:-12, tone:'bad' }); }
   if (k === 'exit'){ say(`Account closed. ${nm} has 60 days to move the money.`);
     if (h.guilty) later(1, { text:`${h.name}'s account was closed but no report filed. The regulator noted the gap.`, comp:-4, tone:'bad' });
-    else { dT(-4); later(1, { text:`${h.name} was legitimate. They told the local paper they'd been debanked.`, trust:-2, tone:'bad', news:[5, '"They shut my account and wouldn\'t say why"', `${h.name}, a Counting House customer, says the bank closed their account without explanation. The bank said it could not comment on individual customers.`] }); } }
+    else { dT(-4); later(1, { text:`${h.name} was legitimate. They told the local paper they'd been debanked.`, trust:-2, tone:'bad', news:[5, '"They shut my account and wouldn\'t say why"', `${h.name}, a ${bankName()} customer, says the bank closed their account without explanation. The bank said it could not comment on individual customers.`] }); } }
   if (k === 'none'){ say('Alert cleared.');
-    if (h.guilty) later(ri(2, 5), { news:[7, 'Regulator finds bank missed money laundering', `A review found Counting House failed to report suspicious payments through an account belonging to ${h.name}.`], text:`Regulator review: you missed laundering through ${h.name}'s account.`, cash:-rf(50, 140), key:'redress', comp:-15, tone:'bad', p:0.75, fine:true }); }
+    if (h.guilty) later(ri(2, 5), { news:[7, 'Regulator finds bank missed money laundering', `A review found ${bankName()} failed to report suspicious payments through an account belonging to ${h.name}.`], text:`Regulator review: you missed laundering through ${h.name}'s account.`, cash:-rf(50, 140), key:'redress', comp:-15, tone:'bad', p:0.75, fine:true }); }
 };
 
 gen.sanctions = () => {
@@ -1188,7 +1210,7 @@ gen.sanctions = () => {
 };
 res.sanctions = (c, k) => {
   const h = c.h, nm = first(h.name);
-  if (k === 'release'){ say('Payment released.'); if (h.real) later(ri(1, 2), { news:[9, 'Bank fined for paying sanctioned individual', `The Office of Financial Sanctions Implementation penalised Counting House after it released ${full(h.amt)} to a person on the UK sanctions list.`], text:`OFSI: you released ${full(h.amt)} to a designated person. Penalty issued.`, cash:-rf(120, 300), key:'redress', comp:-25, tone:'bad', fine:true }); }
+  if (k === 'release'){ say('Payment released.'); if (h.real) later(ri(1, 2), { news:[9, 'Bank fined for paying sanctioned individual', `The Office of Financial Sanctions Implementation penalised ${bankName()} after it released ${full(h.amt)} to a person on the UK sanctions list.`], text:`OFSI: you released ${full(h.amt)} to a designated person. Penalty issued.`, cash:-rf(120, 300), key:'redress', comp:-25, tone:'bad', fine:true }); }
   if (k === 'hold'){ if (h.real){ say(`${nm} stopped replying. You froze the funds and reported them.`, 'good'); dC(2); } else { say(`${nm} sent a passport copy that cleared it. Payment went a day late.`); dT(-1); } }
   if (k === 'freeze'){ if (h.real){ say('OFSI confirmed the match. Funds stay frozen.', 'good'); dC(4); } else { say(`It wasn't them. The payment went two weeks late and ${nm} has complained.`, 'bad'); dT(-3); money('redress', -0.2, 'Goodwill'); } }
 };
@@ -1208,7 +1230,7 @@ res.hardship = (c, k) => {
   const nm = first(l.name);
   if (k === 'plan'){ l.status = 'plan'; l.cure = h.good ? 0.4 : 0.14; say(`${nm} agrees to reduced payments for six months.`); dT(h.vuln ? 3 : 2); }
   if (k === 'recover' || k === 'sell') S.stats.harsh = (S.stats.harsh || 0) + (h.vuln ? 1 : 0);
-  if (k === 'recover' && l.kind === 'mortgage') news(h.vuln ? 7 : 4, h.vuln ? 'Vulnerable homeowner evicted after bank refuses payment plan' : 'Bank repossesses family home', `Counting House took possession of ${first(l.name)}'s home after missed payments.`);
+  if (k === 'recover' && l.kind === 'mortgage') news(h.vuln ? 7 : 4, h.vuln ? 'Vulnerable homeowner evicted after bank refuses payment plan' : 'Bank repossesses family home', `${bankName()} took possession of ${first(l.name)}'s home after missed payments.`);
   if (k === 'recover'){ const loss = writeOff(l, recovery(l)); say(l.kind === 'mortgage' ? `The house is repossessed and sold at auction. Loss: ${fmt(loss)}.` : `Debt collectors take over. Loss: ${fmt(loss)}.`, 'bad'); chip('Loss ' + fmt(-loss), 'bad'); dT(h.vuln ? -7 : -3); if (h.vuln) dC(-5); }
   if (k === 'sell'){ const loss = writeOff(l, l.bal * 0.4); say(`Sold to a debt purchaser. ${nm} will now hear from them. Loss: ${fmt(loss)}.`); chip('Loss ' + fmt(-loss), 'bad'); dT(h.vuln ? -5 : -3); }
 };
@@ -1312,7 +1334,7 @@ res.product = (c, k) => {
   if (key === 'branch'){
     if (k === 'close'){ news(7, 'Last bank in Hartley Green to close', 'Older residents say they will have to travel to the next town to bank.'); S.flags.branch = 'closed'; depMove(-Math.round(S.deposits * 0.02)); dT(-6); say('Branch closed. Some older customers move their savings to the building society down the road.'); }
     if (k === 'hub'){ S.flags.branch = 'hub'; money('costs', -20, 'Fit-out'); dT(-1); say('Counter service moves into the shared banking hub on the high street.'); }
-    if (k === 'keep'){ dT(1); say('Branch stays open.'); news(2, 'Counting House promises to keep Hartley Green branch', 'The town keeps its last bank counter.'); }
+    if (k === 'keep'){ dT(1); say('Branch stays open.'); news(2, `${bankName()} promises to keep Hartley Green branch`, 'The town keeps its last bank counter.'); }
   }
   if (k === 'no' && key !== 'od') say('Parked for now.');
 };
@@ -1326,7 +1348,7 @@ gen.outage = () => {
 res.outage = (c, k) => {
   const h = c.h;
   if (k === 'pay'){ money('redress', -h.cost, 'Compensation'); say('Credits land in accounts by Monday.'); dT(h.big ? 1 : 0); }
-  else { say('Apology posted on the website.'); dT(h.big ? -6 : -2); if (h.big){ dC(-3); news(5, 'Card failure leaves shoppers stranded', 'Counting House customers could not pay for six hours. The bank has apologised but offered no compensation.'); } }
+  else { say('Apology posted on the website.'); dT(h.big ? -6 : -2); if (h.big){ dC(-3); news(5, 'Card failure leaves shoppers stranded', `${bankName()} customers could not pay for six hours. The bank has apologised but offered no compensation.`); } }
 };
 
 gen.complaint = () => {
@@ -1385,7 +1407,7 @@ const VISITS = {
         fields: [ F('Power of attorney', sig(abuse, ['Registered with the Office of the Public Guardian', 'Registered · certificate seen'], ['Copy only, not checked', 'Signed last month'], 0.75, 0.6), 'Power of attorney'), F('The ' + par, sig(abuse, [`In a care home; fees are due`, 'Waiting in the car and happy for this'], ['Has not been in for months', '"Too unwell to come in"'])), F('Recent activity', sig(abuse, ['Regular care home payments', 'Nothing unusual'], ['£6,400 withdrawn in cash this month', 'New payee: the attorney\'s own account']), null, true), F('Amount', full(amt)) ],
         opts: [ { k: 'allow', l: 'Make the transfer', s: 'go', st: 'SENT' }, { k: 'check', l: `Check with the OPG and the ${par}`, s: 'alt', st: 'CHECKING' }, { k: 'refuse', l: 'Refuse', s: 'no', st: 'REFUSED' } ] }; },
     res(c, k, h, nm){
-      if (k === 'allow'){ if (h.abuse){ say('The money goes across.'); later(ri(1, 3), { text: `Safeguarding: ${c.who.name} was emptying their ${h.par}'s savings under the power of attorney. You refund what you let through.`, cash: -h.amt * 0.6, key: 'redress', comp: -6, trust: -3, tone: 'bad', news: [5, 'Bank let son drain elderly mother\'s savings', 'A Counting House customer\'s savings were moved out under a power of attorney the bank did not check.'] }); } else { say(`Transfer made. The care home is paid on time.`, 'good'); dT(2); } }
+      if (k === 'allow'){ if (h.abuse){ say('The money goes across.'); later(ri(1, 3), { text: `Safeguarding: ${c.who.name} was emptying their ${h.par}'s savings under the power of attorney. You refund what you let through.`, cash: -h.amt * 0.6, key: 'redress', comp: -6, trust: -3, tone: 'bad', news: [5, 'Bank let son drain elderly mother\'s savings', `A ${bankName()} customer's savings were moved out under a power of attorney the bank did not check.`] }); } else { say(`Transfer made. The care home is paid on time.`, 'good'); dT(2); } }
       if (k === 'check'){ if (h.abuse){ say(`The Office of the Public Guardian has opened an investigation. The ${h.par}'s money stays put.`, 'good'); dC(4); dT(2); } else { say(`All in order. The transfer goes two days later and ${nm} grumbles about the wait.`); dT(-1); } }
       if (k === 'refuse'){ if (h.abuse){ say(`${nm} storms out and does not come back.`); dC(1); } else { say(`${nm} says the care home fees are now late.`, 'bad'); dT(-4); later(1, { text: `${c.who.name}'s complaint about the refused transfer was upheld.`, cash: -0.3, key: 'redress', tone: 'bad' }); } }
     } },
@@ -1841,7 +1863,7 @@ gen.capital = () => {
     fields:[ F('Capital', full(capital())), F('Risk-weighted assets', full(rwa()), 'Capital ratio'), F('Capital ratio', pc(capRatio()), 'Capital ratio'), F('Profit so far this year', fmt(metrics().profit, true)) ], opts, h:{} });
 };
 function issueEquity(amt){ { const P = pxOf(), price = sharePrice() * 0.9, add = amt / price; P.shares += add; P.issues.push({ y: S.year, m: Math.min(S.month, 11), amt, price: Math.round(price * 1000) / 1000, shares: Math.round(add * 10) / 10 }); }
-  news(5, `Counting House asks shareholders for ${fmt(amt)}`, 'The bank says it needs more capital to keep lending.'); je('equity.issue', [['cash', amt], ['equity.paidin', -amt]]); S.injected = (S.injected || 0) + amt; chip('Capital +' + fmt(amt), 'good'); say('Shareholders put in more money. Your profit is now shared across more shares, so each one earns less.'); }
+  news(5, `${bankName()} asks shareholders for ${fmt(amt)}`, 'The bank says it needs more capital to keep lending.'); je('equity.issue', [['cash', amt], ['equity.paidin', -amt]]); S.injected = (S.injected || 0) + amt; chip('Capital +' + fmt(amt), 'good'); say('Shareholders put in more money. Your profit is now shared across more shares, so each one earns less.'); }
 function sellMortgages(){ const ms = S.loans.filter(l => l.kind === 'mortgage' && l.status === 'current').sort((a, b) => b.bal - a.bal); let sold = 0, target = ms.reduce((a, l) => a + l.bal, 0) / 2;
   for (const l of ms){ if (sold >= target) break; sold += l.bal; je('loan.sell', [['cash', l.bal * 0.97, 'loan:' + l.id], ['pl.gilts', l.bal * 0.03, 'loan:' + l.id], ['loans', -l.bal, 'loan:' + l.id]]); S.loans = S.loans.filter(x => x !== l); }
   chip('Mortgages sold ' + fmt(sold), 'neutral'); chip('Loss on sale ' + fmt(-sold * 0.03), 'bad'); say(`Another bank buys ${full(sold)} of mortgages. Less risk on your books, less interest coming in.`); return sold; }
@@ -1868,7 +1890,7 @@ function buyUpgrade(key){
   money('costs', -u.cost, u.name);
   if (u.flag) S.flags[key] = true; else S.up[key] = true;
   if (key === 'refurb') dT(6); if (key === 'app') dT(2);
-  if (key === 'cashier') news(2, 'Counting House hires more counter staff', 'The bank says queues should get shorter.');
+  if (key === 'cashier') news(2, `${bankName()} hires more counter staff`, 'The bank says queues should get shorter.');
   if (key === 'refurb') news(2, 'High street bank reopens after refit', '');
   const o = OUT; OUT = null; return o;
 }
@@ -1913,6 +1935,7 @@ function newGame(seed, opts = {}){
     lastTreasury:-9, prodOrder:[], prodUsed:[], sched:{}, y0:{ base:4, u:4.3, h:1 }, career:[], divPaid:0, wm:null, wmOffer:2, mkt:100, mktY0:100, mktHist:[100], lastMkt:0,
     stats: freshStats(), up:{}, news:[], tutorial: !!opts.tutorial, scenario: opts.scenario || null,
     engine:ENGINE_VERSION, progress:{ unlocked:['branch'] }, policy:systemPolicy(), ledger:{ bal:{}, n:0 } };
+  { const b = cleanBrand(opts.brand); if (b) S.brand = b; }
   if (DIFFICULTY[opts.difficulty] && opts.difficulty !== 'standard' && !opts.tutorial && !opts.scenario) S.diff = opts.difficulty;
   S.path = S.diff ? wpick(['soft', 'sticky', 'downturn'].map(k => [k, dif().path[k]])) : pick(['soft', 'sticky', 'downturn']);
   if (opts.characters) S.cast = { recent: [], regs: [], rid: 0 };
@@ -2355,7 +2378,7 @@ function closeMonth(){
     }
   }
   // funding plumbing
-  if (S.cash < 0){ const need = -S.cash + S.deposits * 0.05; je('boe.draw', [['cash', need], ['cb', -need]]); S.trust = clamp(S.trust - 3, 0, 100); S.stats.emergency++; news(9, 'Counting House forced into emergency borrowing', 'The bank ran out of cash and turned to the Bank of England.'); ev(`You ran out of cash. Emergency borrowing from the Bank of England: ${fmt(need)}.`, 'bad'); }
+  if (S.cash < 0){ const need = -S.cash + S.deposits * 0.05; je('boe.draw', [['cash', need], ['cb', -need]]); S.trust = clamp(S.trust - 3, 0, 100); S.stats.emergency++; news(9, `${bankName()} forced into emergency borrowing`, 'The bank ran out of cash and turned to the Bank of England.'); ev(`You ran out of cash. Emergency borrowing from the Bank of England: ${fmt(need)}.`, 'bad'); }
   else if (S.cb > 0 && liqRatio() > 0.2){ const keep = S.policy.owner.funding === 'player' ? Math.min(S.policy.funding.boeTarget || 0, boeCapacity()) : 0, rpy = Math.min(S.cb - keep, S.cash - 0.15 * S.deposits); if (rpy > 0){ je('boe.repay', [['cb', rpy], ['cash', -rpy]]); ev(`Repaid ${fmt(rpy)} to the Bank of England.`, 'good'); } }
   if (S.trust <= 10){ const run = S.deposits * 0.25; je('deposit.run', [['deposits', run], ['cash', -run]]); ev(`Customers have lost faith. ${fmt(run)} withdrawn in a week.`, 'bad'); if (S.cash < 0){ S.over = 'run'; } }
   // checks
@@ -2512,7 +2535,7 @@ function opsIncident(O, kind, cause, cost, trust, comp, complaints, ev){
   post('redress', -cost); S.trust = clamp(S.trust - trust, 0, 100); S.comp = clamp(S.comp - comp, 0, 100); O.extraComplaints += complaints;
   O.incidents.push({ id: ++O.iid, y: S.year, m: S.month, kind, cause, cost }); if (O.incidents.length > 24) O.incidents.shift();
   ev(`${kind === 'outage' ? 'Outage' : kind === 'data' ? 'Data error' : 'Missed regulatory report'}: ${cause}. It cost ${fmt(cost)}.`, 'bad');
-  if (kind === 'outage' && cost >= 100) news(8, 'Counting House systems fail for days', 'Customers could not use the bank after a systems change went wrong.');
+  if (kind === 'outage' && cost >= 100) news(8, `${bankName()} systems fail for days`, 'Customers could not use the bank after a systems change went wrong.');
 }
 
 // Each month's work, backlog, losses, people leaving, projects and supplier incidents.
@@ -2542,7 +2565,7 @@ function opsMonth(ev){
   post('redress', -(missedF - baseF) * 0.9); S.trust = clamp(S.trust - Math.min(2, blocked / (60 * f)), 0, 100);
   const pA = 1 - x.fincrime, missedA = Math.max(0, trueA - tAA * pA), unreviewed = (tAA + fAA) * x.fincrime, fines = Math.max(0, missedA - baseA) * 0.4;
   for (let i = 0, n = Math.floor(fines) + (R() < fines - Math.floor(fines) ? 1 : 0); i < n; i++)
-    later(3, { text: 'The regulator fines us for money laundering we missed', cash: -30, key: 'redress', fine: true, comp: -4, tone: 'bad', news: [6, 'Counting House fined over money laundering checks', 'The regulator says alerts were closed without being properly reviewed.'] });
+    later(3, { text: 'The regulator fines us for money laundering we missed', cash: -30, key: 'redress', fine: true, comp: -4, tone: 'bad', news: [6, `${bankName()} fined over money laundering checks`, 'The regulator says alerts were closed without being properly reviewed.'] });
   const capC = O.staff.complaints * OPS_CAP.complaints * (ot ? 1.2 : 1), overdue = Math.max(0, O.backlog.complaints - 2 * capC);
   if (overdue > 0.5){ O.backlog.complaints -= overdue; post('redress', -overdue * 0.8); S.trust = clamp(S.trust - Math.min(2, overdue / 10), 0, 100); S.comp = clamp(S.comp - Math.min(3, overdue / 10), 0, 100); S.stats.fines += overdue * 0.8; ev(`${Math.round(overdue)} complaints went unanswered for over eight weeks and were upheld.`, 'bad'); }
   // people leave when the work is too much
@@ -2713,7 +2736,7 @@ function growthMonth(ev){
   if (G.culture < 45 && R() < 0.4){ G.whistle++; if (!remedy) G.ignored++; addMail('A member of staff', 'Pressure to hit sales targets', 'Several of us feel we are being pushed to sell products customers do not need. Managers say the bonus depends on it. I would rather tell you now than the regulator later.', 'bad', S.month, S.year); }
   if (remedy && G.ignored > 0 && S.month % 2 === 0) G.ignored--;
   G.upheld = G.upheld.filter(x => now - x < 12);
-  if (G.upheld.length >= 8 && now - G.indep > 24){ G.indep = now; post('redress', -120); S.comp = clamp(S.comp - 8, 0, 100); S.stats.fines += 120; ev('The regulator commissions an independent review of how the bank sells, at our cost.', 'bad'); news(9, 'Regulator orders review of Counting House sales practices', 'A pattern of upheld complaints has prompted an independent review, paid for by the bank.'); }
+  if (G.upheld.length >= 8 && now - G.indep > 24){ G.indep = now; post('redress', -120); S.comp = clamp(S.comp - 8, 0, 100); S.stats.fines += 120; ev('The regulator commissions an independent review of how the bank sells, at our cost.', 'bad'); news(9, `Regulator orders review of ${bankName()} sales practices`, 'A pattern of upheld complaints has prompted an independent review, paid for by the bank.'); }
   // the branch network
   const share = townShare(G); let netCost = 0, trustDeficit = 0;
   for (const t of GROWTH_TOWNS){
@@ -2734,7 +2757,7 @@ function growthMonth(ev){
     if (age === 6 && A.redress > 0){ post('redress', -A.L * A.redress); S.stats.fines += A.L * A.redress; ev(`${A.name}: undisclosed commission on old sales comes to light. Redress of ${fmt(A.L * A.redress)}.`, 'bad'); }
     if (age < 12){ acqCost += 1.2; if (R() < (A.sys === 'weak' ? 0.08 : A.sys === 'creaking' ? 0.05 : 0.02) * (S.ops && S.ops.m && S.ops.m.meter > 1 ? 2.5 : 1)){ A.slipped = true; opsIncidentGrowth(ev, A); } }
     else if (age >= 12 && age < 24 && !A.slipped) acqCost -= (A.L * 0.0007) * ((age - 11) / 12);
-    if (age === 24 && !A.written){ A.written = true; if (A.realised > 0.8 * A.goodwill && S.goodwill > 0){ const w = Math.min(S.goodwill, A.goodwill * 0.5); je('goodwill.writedown', [['goodwill', -w], ['equity.writedown', w]]); ev(`${A.name} has underperformed: ${fmt(w)} of goodwill is written down.`, 'bad'); news(5, 'Counting House writes down acquisition', `The bank has written down the value of ${A.name}.`); } }
+    if (age === 24 && !A.written){ A.written = true; if (A.realised > 0.8 * A.goodwill && S.goodwill > 0){ const w = Math.min(S.goodwill, A.goodwill * 0.5); je('goodwill.writedown', [['goodwill', -w], ['equity.writedown', w]]); ev(`${A.name} has underperformed: ${fmt(w)} of goodwill is written down.`, 'bad'); news(5, `${bankName()} writes down acquisition`, `The bank has written down the value of ${A.name}.`); } }
   }
   // what it all adds up to
   post('fees', revenue + salesFee + townRev); post('losses', -losses); post('costs', -(extraCost + (gp.retraining || 0) + netCost + acqCost));
@@ -2786,7 +2809,7 @@ res.acquire2 = (c, k) => {
   G.acq.push({ id: ++G.acqCount, name: t.name, L, hidden: c.h.hidden, redress: t.redress, sys: t.sys, depth: c.h.depth, price, goodwill: gw, start: S.year * 12 + S.month, realised: 0, slipped: false, written: false });
   const left = L * 0.08; je('acq.runoff', [['legacy', -left], ['cash', left]]);
   chip('Bought ' + t.name, 'good'); say(`You buy ${t.name} for ${full(price)}, ${full(gw)} of it goodwill, which comes off your capital. Integration takes a year, and some of its customers will leave.`);
-  news(5, `Counting House buys ${t.name}`, `The bank has paid ${fmt(price)} for ${t.what}.`);
+  news(5, `${bankName()} buys ${t.name}`, `The bank has paid ${fmt(price)} for ${t.what}.`);
 };
 
 /* ---- Bank of England facility ----
@@ -2803,7 +2826,7 @@ function boeFacility(){
     const d = Math.floor((want - S.cb) / 25) * 25;
     je('boe.draw', [['cash', d], ['cb', -d]]); S.stats.boe++;
     addMail('Your treasurer', 'Bank of England borrowing', `We have drawn ${full(d)} from the Bank of England, which now holds ${full(S.cb)} of our loans as collateral (after a ${pc(BOE_HAIRCUT, 0)} haircut we could borrow ${full(boeCapacity())}). It costs Bank Rate plus 1%, and the board does not like to see it.`, 'bad', S.month, S.year);
-    if (!(S.news || []).some(n => /borrows from the Bank of England/.test(n.head))) news(6, 'Counting House borrows from the Bank of England', 'The bank has turned to the central bank for funding, which some investors read as a sign of weakness.');
+    if (!(S.news || []).some(n => /borrows from the Bank of England/.test(n.head))) news(6, `${bankName()} borrows from the Bank of England`, 'The bank has turned to the central bank for funding, which some investors read as a sign of weakness.');
   } else if (S.cb > want + 24){
     const rp = Math.floor(Math.min(S.cb - want, S.cash - 0.15 * S.deposits) / 25) * 25;
     if (rp >= 25){ je('boe.repay', [['cb', rp], ['cash', -rp]]); addMail('Your treasurer', 'Bank of England repaid', `We repaid ${full(rp)} to the Bank of England. ${S.cb > 0.5 ? full(S.cb) + ' is still drawn.' : 'Nothing is drawn now.'}`, 'good', S.month, S.year); }
@@ -3157,14 +3180,14 @@ function boardMeeting(r){
   addMail('The board', sack ? 'The board has removed you' : `Board meeting: confidence ${conf} (${boardBand(conf)})`, body, sack || conf < 40 ? 'bad' : conf >= 70 ? 'good' : '', Math.max(0, S.month - 1), S.year);
   if (sack){
     S.over = 'sacked'; S.sackedWhy = sack;
-    news(5, 'Counting House chief executive ousted', sack === 'enforcement' ? 'The board removed the chief executive after the regulator took enforcement action against the bank.' : 'The board has removed the chief executive after two quarters of falling confidence.');
+    news(5, `${bankName()} chief executive ousted`, sack === 'enforcement' ? 'The board removed the chief executive after the regulator took enforcement action against the bank.' : 'The board has removed the chief executive after two quarters of falling confidence.');
   }
 }
 function resign(){
   if (!ceMode()) throw new Error('only a chief executive can resign');
   if (S.over) throw new Error('the game is already over');
   S.over = 'resigned'; S.debrief = makeDebrief();
-  news(4, 'Counting House chief executive steps down', 'The chief executive has resigned. The board says it thanks them for their service.');
+  news(4, `${bankName()} chief executive steps down`, 'The chief executive has resigned. The board says it thanks them for their service.');
 }
 
 // The stress test: copy the bank, impose a severe recession from next month with a funding freeze and a market crash, and let the player's
@@ -3318,7 +3341,7 @@ function welcomeMail(){
   if ((S.inbox || []).length || S.month !== 0 || S.over) return;
   if (S.scenario){ const sc = SCENARIOS[S.scenario]; addMail('The board', `Briefing: ${sc.name}`, `${sc.blurb} You have one year. Your goals: ${sc.goals.map(g => g.label.toLowerCase()).join('; ')}. Tap Goals at the top to check progress.`, '', 0, S.year); }
   else if (S.tutorial) addMail('Your trainer', 'Training day', 'Welcome to your first day. Each customer at the counter and each message today comes with a yellow note from me explaining what to look for. Decide for yourself, then see what happens. From February you are on your own. The Branch tab lets you spend money on staff and systems; Books shows the balance sheet.', '', 0, S.year);
-  else addMail('The board', 'Welcome to Counting House', 'You are the new manager. Customers come to your counter; everything else lands here. Reply to anything marked Response required, serve the queue, then press Continue to close the month. The Branch tab lets you invest in staff and systems. The board judges you on profit against peer banks, on how customers are treated and on your standing with the regulator.', '', 0, S.year);
+  else addMail('The board', `Welcome to ${bankName()}`, 'You are the new manager. Customers come to your counter; everything else lands here. Reply to anything marked Response required, serve the queue, then press Continue to close the month. The Branch tab lets you invest in staff and systems. The board judges you on profit against peer banks, on how customers are treated and on your standing with the regulator.', '', 0, S.year);
 }
 function markRead(key){ const id = +key.slice(1); const it = key[0] === 'c' ? S.queue.find(x => x.id === id) : (S.inbox || []).find(x => x.id === id); if (it) it.read = true; }
 
@@ -3504,19 +3527,19 @@ function buildDocs(c){
   if (c.coach) spec.push({ s:'note', t:'Your trainer', coach:true, rows:[F('Trainer', c.coach, null, true)] });
   return spec.filter((d, i) => i === 0 || d.rows.length || d.s === 'id');
 }
-const HERALD_FAIL = { capital:['Counting House collapses as losses wipe out capital', 'The regulator has put the high street bank into resolution. Most savers are covered by the deposit guarantee scheme.'], licence:['Regulator shuts Counting House', 'The bank has lost its licence after a string of failings. Customers are being moved to another bank.'], sacked:['Counting House chief executive ousted', 'The board has removed the chief executive. Directors say they had lost confidence in the leadership.'], resigned:['Counting House chief executive steps down', 'The chief executive has resigned. The board has thanked them and begun a search for a successor.'], run:['Savers queue around the block as Counting House runs out of money', 'The bank could not pay depositors who wanted their money back. The Bank of England has stepped in.'] };
+const HERALD_FAIL = () => ({ capital:[`${bankName()} collapses as losses wipe out capital`, 'The regulator has put the high street bank into resolution. Most savers are covered by the deposit guarantee scheme.'], licence:[`Regulator shuts ${bankName()}`, 'The bank has lost its licence after a string of failings. Customers are being moved to another bank.'], sacked:[`${bankName()} chief executive ousted`, 'The board has removed the chief executive. Directors say they had lost confidence in the leadership.'], resigned:[`${bankName()} chief executive steps down`, 'The chief executive has resigned. The board has thanked them and begun a search for a successor.'], run:[`Savers queue around the block as ${bankName()} runs out of money`, 'The bank could not pay depositors who wanted their money back. The Bank of England has stepped in.'] });
 function heraldStories(){
   const st = S.stats, r = rating(), c = [];
-  const fail = HERALD_FAIL[S.over];
+  const fail = HERALD_FAIL()[S.over];
   if (fail) c.push({ w:100, head:fail[0], body:fail[1] });
   for (const n of S.news || []) c.push({ w:n.w + n.m / 30, head:n.head, body:n.body });
   const yr = P().name.replace(/^an? /, '');
-  if (!fail) c.push(r.profit >= 0 ? { w:4 + Math.max(0, r.roe - r.peer) * 25, head:`Counting House makes ${fmt(r.profit)} in a year of ${yr}`, body:`A return on capital of ${pc(r.roe)}, against about ${pc(r.peer, 0)} for similar banks.` } : { w:4 + Math.max(0, r.peer - r.roe) * 25, head:`Counting House loses ${fmt(-r.profit)} in a year of ${yr}`, body:`A return on capital of ${pc(r.roe)}. Similar banks managed about ${pc(r.peer, 0)}.` });
-  if (deep('risk') && S.provision > 1) c.push({ w:3 + S.provision / 40, head:`Counting House holds ${fmt(S.provision)} against loans that may go bad`, body:`Under the accounting rules a bank sets money aside for expected losses when it lends, not when a borrower stops paying. Most of it is for loans in their first two years, when defaults peak.` });
-  if (deep('clock') && st.walked >= 3) c.push({ w:2 + st.walked / 3, head:`Queues at Counting House: ${st.walked} customers gave up and left`, body:'Regulars say the branch is short-staffed at the counter.' });
+  if (!fail) c.push(r.profit >= 0 ? { w:4 + Math.max(0, r.roe - r.peer) * 25, head:`${bankName()} makes ${fmt(r.profit)} in a year of ${yr}`, body:`A return on capital of ${pc(r.roe)}, against about ${pc(r.peer, 0)} for similar banks.` } : { w:4 + Math.max(0, r.peer - r.roe) * 25, head:`${bankName()} loses ${fmt(-r.profit)} in a year of ${yr}`, body:`A return on capital of ${pc(r.roe)}. Similar banks managed about ${pc(r.peer, 0)}.` });
+  if (deep('risk') && S.provision > 1) c.push({ w:3 + S.provision / 40, head:`${bankName()} holds ${fmt(S.provision)} against loans that may go bad`, body:`Under the accounting rules a bank sets money aside for expected losses when it lends, not when a borrower stops paying. Most of it is for loans in their first two years, when defaults peak.` });
+  if (deep('clock') && st.walked >= 3) c.push({ w:2 + st.walked / 3, head:`Queues at ${bankName()}: ${st.walked} customers gave up and left`, body:'Regulars say the branch is short-staffed at the counter.' });
   if (st.scamStop >= 2) c.push({ w:3 + st.scamStop, head:`Branch staff stopped ${st.scamStop} scams this year`, body:'Cashiers called police while customers were still on the phone to fraudsters.' });
   if (st.scamMiss >= 2) c.push({ w:2 + st.scamMiss, head:`${st.scamMiss} customers scammed in branch`, body:'Victims say staff did not ask enough questions.' });
-  if (st.fines >= 60) c.push({ w:4 + st.fines / 60, head:`Fines and refunds cost Counting House ${fmt(st.fines)}`, body:'The bank says it has tightened its controls.' });
+  if (st.fines >= 60) c.push({ w:4 + st.fines / 60, head:`Fines and refunds cost ${bankName()} ${fmt(st.fines)}`, body:'The bank says it has tightened its controls.' });
   if (st.defaults >= 3) c.push({ w:3 + st.defaults / 2, head:'Borrowers fall behind as bad loans mount', body:`The bank wrote off ${st.defaults} new loans, costing ${fmt(st.losses)}.` });
   if (st.wrongNo >= 3) c.push({ w:3, head:'Applicants say they were turned away', body:`At least ${st.wrongNo} people with good records were refused.` });
   if (st.lent > 1500) c.push({ w:3 + st.lent / 2500, head:`${fmt(st.lent)} lent to local homes and firms`, body:`${st.loans} new loans this year.` });
@@ -3555,6 +3578,7 @@ function dispatchInner(cmd){
     case 'setPolicy': return setPolicy(cmd.area, cmd.values, cmd.release);
     case 'stress': return runStress(cmd.overrides, cmd.scenario || 'recession');
     case 'resign': return resign();
+    case 'rebrand': return rebrand(cmd.brand);
     default: throw new Error('unknown command ' + cmd.type);
   }
 }

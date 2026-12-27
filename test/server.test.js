@@ -318,6 +318,23 @@ test('weekly challenge: one seed and set of options per week for everyone, and a
   assert.strictEqual((await call('GET', '/api/challenge/leaderboard?week=1999-W01')).json.players, 0);
 });
 
+test('branding: a game starts under the player\'s name and colours, can be rebranded, refuses bad names, and the replay agrees', async () => {
+  const cookie = await newPlayer('brand@example.com');
+  const g = await call('POST', '/api/games', { brand: { name: 'Fenwick & Daughters', scheme: 'claret', extra: 'x' } }, cookie);
+  assert.strictEqual(g.status, 201); assert.deepStrictEqual(g.json.state.brand, { name: 'Fenwick & Daughters', scheme: 'claret' });
+  assert.strictEqual(g.json.state.inbox[0].subject, 'Welcome to Fenwick & Daughters');
+  const bad = await call('POST', '/api/games/' + g.json.id + '/commands', { seq: 2, command: { type: 'rebrand', brand: { name: '<b>', scheme: 'navy' } } }, cookie);
+  assert.notStrictEqual(bad.status, 200);
+  const ok = await call('POST', '/api/games/' + g.json.id + '/commands', { seq: 2, command: { type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal', sneaky: 1 } } }, cookie);
+  assert.strictEqual(ok.status, 200); assert.deepStrictEqual(ok.json.state.brand, { name: 'Northern Thrift', scheme: 'teal' });
+  const stored = (await pool.query("SELECT payload FROM bank.command WHERE game_id = $1 AND seq = 2", [g.json.id])).rows[0];
+  assert.deepStrictEqual(stored.payload.brand, { name: 'Northern Thrift', scheme: 'teal' });
+  assert.strictEqual((await verifyGame(pool, host, g.json.id)).ok, true);
+  // a name that will not do is dropped at the start, and the game starts as Counting House
+  const plain = await call('POST', '/api/games', { brand: { name: '!!', scheme: 'heritage' } }, cookie);
+  assert.strictEqual(plain.status, 201); assert.strictEqual(plain.json.state.brand, undefined);
+});
+
 test('ledger: every account the engine can post to is in the chart of accounts', async () => {
   const have = new Set((await pool.query('SELECT code FROM bank.gl_account')).rows.map((r) => r.code));
   const src = fs.readFileSync(path.join(__dirname, '..', 'engine', 'engine.js'), 'utf8');
@@ -634,7 +651,7 @@ test('players: games played as a guest move to the account on sign-in, and survi
 test('web: the page is served, health check works, and form posts are refused', async () => {
   const page = await app.inject({ method: 'GET', url: '/' });
   assert.strictEqual(page.statusCode, 200); assert(page.body.includes('<title>Bank Manager</title>'));
-  for (const [url, text] of [['/engine/engine.js', 'Counting House'], ['/web/scene.js', 'const Scene'], ['/web/ui.js', 'UI'], ['/web/screens.js', 'teamScreen'], ['/web/online.js', 'Remote'], ['/web/style.css', '#stage'], ['/web/models.js', 'BANK_MODELS'], ['/web/gltf-loader.js', 'GLTFLoader'], ['/web/meshopt-decoder.js', 'MeshoptDecoder'], ['/web/toons.js', 'Toons']]) {
+  for (const [url, text] of [['/engine/engine.js', 'Counting House'], ['/web/scene.js', 'const Scene'], ['/web/ui.js', 'UI'], ['/web/screens.js', 'teamScreen'], ['/web/online.js', 'Remote'], ['/web/style.css', '#stage'], ['/web/models.js', 'BANK_MODELS'], ['/web/gltf-loader.js', 'GLTFLoader'], ['/web/meshopt-decoder.js', 'MeshoptDecoder'], ['/web/toons.js', 'Toons'], ['/web/brand.js', 'BRANDS']]) {
     const r = await app.inject({ method: 'GET', url }); assert.strictEqual(r.statusCode, 200, url); assert(r.body.includes(text), url);
   }
   const m = await app.inject({ method: 'GET', url: '/web/models.js' });

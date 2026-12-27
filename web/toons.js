@@ -637,7 +637,14 @@ const PELVIS = 0.6, SHOULDER = 1.04, NECK = 1.0, ARM = 0.43, HS = 1.72;
     g.add(s); u.bub = { s, until: performance.now() + dur * 1000 };
   }
   function blink(g, on){ g.userData.shut = !!on; }
-  function updateAll(camera, instant){ for (const g of all){ if (!g.parent){ all.delete(g); continue; } if (g.visible) update(g, camera, instant); } }
+  // someone taken out of the scene for good: free their texture and geometry on the GPU
+  function dispose(g){
+    const u = g.userData; all.delete(g);
+    u.mesh.geometry.dispose(); if (u.mesh.material.map) u.mesh.material.map.dispose(); u.mesh.material.dispose();
+    for (const o of g.children) if (o.isMesh && o !== u.mesh){ o.geometry.dispose(); o.material.dispose(); }
+    if (u.bub){ u.bub.s.material.map.dispose(); u.bub.s.material.dispose(); u.bub = null; }
+  }
+  function updateAll(camera, instant){ for (const g of all){ if (!g.parent){ dispose(g); continue; } if (g.visible) update(g, camera, instant); } }
 
   // ---------------------------------------------------------------- ID photo
   function portrait(spec, w = 160, h = 200){

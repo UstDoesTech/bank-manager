@@ -1,12 +1,15 @@
 /* Layout: management sim. HUD + tabs on top. Counter = view through the teller window over a desk of documents and a stamp tray. Inbox = message list + message pane. */
 :root{
-  --hall:#0c211d; --hall-2:#12302a; --hall-3:#1b3f37; --line:#2a5047;
-  --brass:#d9ab4f; --brass-dim:#9d7b36;
+  /* the bank's colour scheme (html[data-scheme], from web/brand.js); heritage green is the default */
+  --sch-hall:#0c211d; --sch-hall-2:#12302a; --sch-hall-3:#1b3f37; --sch-line:#2a5047; --sch-brass:#d9ab4f; --sch-brass-dim:#9d7b36; --sch-muted:#94aea5;
+  --sch-brass-lt:#7a5809; --sch-brass-dim-lt:#a68230;
+  --hall:var(--sch-hall); --hall-2:var(--sch-hall-2); --hall-3:var(--sch-hall-3); --line:var(--sch-line);
+  --brass:var(--sch-brass); --brass-dim:var(--sch-brass-dim);
   --paper:#e8efe9; --paper-rule:#cfdcd2; --ink:#17231e; --ink-soft:#506259;
   --wood-1:#4b3324; --wood-2:#36241a; --wood-3:#24170f;
   --sticky:#f3df74; --idcard-1:#c4d3e3; --idcard-2:#e3eaf2;
   --go:#2c8a5a; --go-ink:#1f6e46; --no:#c4453a; --alt:#3b62a8;
-  --text:#e6eee8; --muted:#94aea5;
+  --text:#e6eee8; --muted:var(--sch-muted);
   --good:#71d49c; --bad:#ff8c80; --warn:#f0c062;
   --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -445,17 +448,17 @@ progress::-moz-progress-bar{background:var(--brass);border-radius:4px}
 /* light theme: the chrome goes light; the 3D hall, the counter desk and what sits on it keep their dark look */
 html[data-theme="light"]{
   --hall:#f0f4f1; --hall-2:#e4ebe6; --hall-3:#d3dfd7; --line:#b3c4b9;
-  --brass:#7a5809; --brass-dim:#a68230;
+  --brass:var(--sch-brass-lt); --brass-dim:var(--sch-brass-dim-lt);
   --text:#14201b; --muted:#465a50;
   --good:#1b7443; --bad:#b0342a; --warn:#7f5409;
   color-scheme:light;
 }
 html[data-theme="light"] #stage,html[data-theme="light"] #desk{
-  --hall:#0c211d; --hall-2:#12302a; --hall-3:#1b3f37; --line:#2a5047; --brass:#d9ab4f; --brass-dim:#9d7b36;
-  --text:#e6eee8; --muted:#94aea5; --good:#71d49c; --bad:#ff8c80; --warn:#f0c062; color:var(--text);
+  --hall:var(--sch-hall); --hall-2:var(--sch-hall-2); --hall-3:var(--sch-hall-3); --line:var(--sch-line); --brass:var(--sch-brass); --brass-dim:var(--sch-brass-dim);
+  --text:#e6eee8; --muted:var(--sch-muted); --good:#71d49c; --bad:#ff8c80; --warn:#f0c062; color:var(--text);
 }
-html[data-theme="light"] .cont,html[data-theme="light"] .btn.primary,html[data-theme="light"] #cookieNote button{background:#d9ab4f;color:#1c1606}
-html[data-theme="light"] #stage .cont,html[data-theme="light"] #desk .btn.primary{background:#d9ab4f}
+html[data-theme="light"] .cont,html[data-theme="light"] .btn.primary,html[data-theme="light"] #cookieNote button{background:var(--sch-brass);color:#1c1606}
+html[data-theme="light"] #stage .cont,html[data-theme="light"] #desk .btn.primary{background:var(--sch-brass)}
 html[data-theme="light"] .gauge,html[data-theme="light"] .amb,html[data-theme="light"] .stat{background:rgba(255,255,255,.6)}
 html[data-theme="light"] .btn.no{color:#a3281e}
 html[data-theme="light"] .btn.alt{border-color:#3b62a8;color:#274c8a}
@@ -573,3 +576,28 @@ input[type="range"]{width:100%;accent-color:var(--brass)}
 .faces figcaption{font-size:calc(11px*var(--ts));line-height:1.2}
 .faces figcaption b{display:block;font-weight:700}
 .faces figcaption span{font-weight:700;letter-spacing:.04em}
+
+/* ---------- the bank's colour schemes (web/brand.js): hall colours and the accent, with a darker accent for the light theme ---------- */
+html[data-scheme="navy"]{--sch-hall:#0c1626;--sch-hall-2:#13213a;--sch-hall-3:#1c2e4d;--sch-line:#2b4166;--sch-brass:#c7d0da;--sch-brass-dim:#7f8c9b;--sch-muted:#9aaac2;--sch-brass-lt:#3f4f62;--sch-brass-dim-lt:#6f7f92}
+html[data-scheme="claret"]{--sch-hall:#1f0c12;--sch-hall-2:#2e121b;--sch-hall-3:#431b28;--sch-line:#5e2a3a;--sch-brass:#e0b84a;--sch-brass-dim:#9c7c2c;--sch-muted:#c2a0a8;--sch-brass-lt:#74520a;--sch-brass-dim-lt:#9e7a2c}
+html[data-scheme="teal"]{--sch-hall:#0a2226;--sch-hall-2:#103138;--sch-hall-3:#17444c;--sch-line:#245f69;--sch-brass:#e09a6a;--sch-brass-dim:#9c6440;--sch-muted:#93b4b8;--sch-brass-lt:#8a4a22;--sch-brass-dim-lt:#a8693f}
+html[data-scheme="plum"]{--sch-hall:#1a0f22;--sch-hall-2:#271733;--sch-hall-3:#382148;--sch-line:#4f3263;--sch-brass:#e8b4a0;--sch-brass-dim:#a07464;--sch-muted:#b4a2c2;--sch-brass-lt:#8f4a3a;--sch-brass-dim-lt:#a86a5a}
+html[data-scheme="graphite"]{--sch-hall:#151719;--sch-hall-2:#1e2124;--sch-hall-3:#2a2e32;--sch-line:#3d4248;--sch-brass:#ff8a65;--sch-brass-dim:#b05a3e;--sch-muted:#a3a9ae;--sch-brass-lt:#a8432a;--sch-brass-dim-lt:#c06a50}
+html[data-scheme="royal"]{--sch-hall:#0c1534;--sch-hall-2:#122049;--sch-hall-3:#1a2d63;--sch-line:#2a4385;--sch-brass:#ffa64d;--sch-brass-dim:#b06d2a;--sch-muted:#9fb0d6;--sch-brass-lt:#9a4f0a;--sch-brass-dim-lt:#b56c2a}
+
+/* the name and colours picker */
+.brandpick{display:grid;gap:6px}
+.brandpick input{font:inherit;font-weight:700;font-size:calc(16px*var(--ts));padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--hall-2);color:var(--text);width:100%;box-sizing:border-box}
+.brandpick input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.brandpick.bad input{border-color:var(--bad)}
+.brandpick .bpmsg{margin:0;min-height:1.2em;font-size:calc(12.5px*var(--ts));color:var(--bad)}
+.brandpick .swatches{display:flex;flex-wrap:wrap;gap:8px}
+.brandpick .swatches button{width:40px;height:40px;padding:3px;border-radius:50%;border:2px solid transparent;background:none;cursor:pointer}
+.brandpick .swatches button[aria-checked="true"]{border-color:var(--text)}
+.brandpick .swatches i{display:block;width:100%;height:100%;border-radius:50%;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.brandpick .swatches b{position:absolute;right:0;bottom:0;width:50%;height:50%;border-top-left-radius:100%}
+.brandpick .bpname{margin:0;font-size:calc(13px*var(--ts));font-weight:700}
+.brandmore{margin:4px 0}
+.brandmore[open] summary{margin-bottom:8px}
+#rbGo{justify-self:start;margin-top:4px}
+@media (max-width:420px){.brandpick .swatches{gap:5px}.brandpick .swatches button{width:36px;height:36px;padding:2px}}

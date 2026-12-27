@@ -408,7 +408,7 @@ function herald(){
   const rateLine = P().abs ? P().rate[0] : S.y0.base;
   overlay(`<div class="mast"><h1>The Fiscal Herald</h1><div class="rule"><span>${day} 31 December ${S.year}</span><span>Hartley Green edition</span><span>£3.50</span></div></div>
     <article class="lead"><h2>${esc(lead.head)}</h2><p class="stand">${esc(lead.body)}</p></article>
-    ${photo ? `<figure class="photo-np"><img src="${photo}" alt="The banking hall at Counting House"><figcaption>The banking hall at Counting House on the high street.</figcaption></figure>` : ''}
+    ${photo ? `<figure class="photo-np"><img src="${photo}" alt="The banking hall at ${esc(bankName())}"><figcaption>The banking hall at ${esc(bankName())} on the high street.</figcaption></figure>` : ''}
     <div class="np-cols">
       ${subs.map(x => `<section class="np-story"><h3>${esc(x.head)}</h3>${x.body ? `<p>${esc(x.body)}</p>` : ''}</section>`).join('')}
       <section class="np-box"><h3>Markets</h3><table>
@@ -444,9 +444,16 @@ function branchPanel(msg){
     ${msg ? `<div class="coach" style="border-left-color:var(--good);background:rgba(113,212,156,.08)"><b style="color:var(--good)">Done</b>${msg}</div>` : ''}
     <div class="ups">${UPGRADES.map(u => { const own = owned(u.key), can = S.cash >= u.cost && !S.over; return `<div class="upg${own ? ' own' : ''}"><b>${esc(u.name)}</b><p>${esc(u.blurb)}</p><span class="eff">${esc(u.effect)}</span><span class="price">${u.cost ? fmt(u.cost) + ' once' : 'No set-up cost'}${u.monthly ? ` · ${u.monthly > 0 ? fmt(u.monthly) + '/month' : 'saves ' + fmt(-u.monthly) + '/month'}` : ''}</span><button type="button" class="btn ${own ? 'neutral' : 'go'}" data-up="${u.key}" ${own || !can ? 'disabled' : ''}>${own ? 'Owned' : can ? 'Buy' : 'Can\'t afford'}</button></div>`; }).join('')}</div>
     ${rulesHTML()}
+    <h3>Name and colours</h3><p style="color:var(--muted);font-size:calc(14px*var(--ts))">What the sign over the door says, and the colours of the hall and your staff's uniforms. A new name makes the local paper.</p>
+    ${Brand.pickerHTML(S.brand, 'rb')}${S.over ? '' : '<button type="button" class="btn neutral" id="rbGo" disabled>Rebrand the bank</button>'}
     <table class="ledger"><tr><td>Monthly cost of upgrades</td><td>${mo >= 0 ? fmt(mo) : '−' + fmt(-mo)}</td></tr><tr><td>Counters open</td><td>${owned('cashier') ? 2 : 1}</td></tr></table>
     ${bankFoot()}`);
   $('#ovGo').onclick = closeOverlay; bankWire(); tabSel('bank');
+  // the brand: the hall previews it as you choose; leaving without rebranding puts the bank's own brand back
+  const rbGo = $('#rbGo'), cur = Brand.full(S.brand);
+  const rb = Brand.wire(S.brand, (nb, ok) => { Brand.show(nb || S.brand); if (rbGo) rbGo.disabled = !ok || !nb || (nb.name === cur.name && nb.scheme === cur.scheme); }, 'rb');
+  const sg = $('#ov .seg'); if (sg) sg.addEventListener('click', () => Brand.show(S.brand), true);      // another tab: the preview goes
+  if (rbGo) rbGo.onclick = () => { const nb = rb.value(); if (!nb) return; try { dispatch({ type:'rebrand', brand: nb }); } catch (err) { return; } save(); Brand.show(S.brand); Scene.boards(); Snd.play('stamp'); hud(true); branchPanel(`The sign now reads ${esc(bankName())}, in ${esc(Brand.look(S.brand.scheme).label.toLowerCase())}.`); };
   const rs = $('#rulesForm'); if (rs) rs.onchange = e => { const sel = e.target.closest('select'); if (!sel) return; try { dispatch({ type:'setRules', rules:{ [sel.name]: +sel.value } }); save(); Snd.play('click'); } catch (err) { branchPanel(esc(err.message)); } };
   $('#ov .ups').onclick = e => { const b = e.target.closest('[data-up]'); if (!b || b.disabled) return; const out = dispatch({ type:"buy", key:b.dataset.up }); if (!out) return; Snd.play('stamp'); Snd.play('coin', 200); Scene.sync(); hud(true); save(); branchPanel(`${UPGRADES.find(u => u.key === b.dataset.up).name} bought.`); };
 }

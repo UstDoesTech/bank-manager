@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Scene = (() => {
-  const stub = { boardroom(){ return null; }, sync(){}, setCard(){}, react(){}, monthTurn(){}, boards(){}, setView(){}, setPaused(){}, isPaused: false, snapshot(){ return null; }, visit(){}, portrait(){ return null; }, trainer(){ return null; } };
+  const stub = { brand(){}, boardroom(){ return null; }, sync(){}, setCard(){}, react(){}, monthTurn(){}, boards(){}, setView(){}, setPaused(){}, isPaused: false, snapshot(){ return null; }, visit(){}, portrait(){ return null; }, trainer(){ return null; } };
   if (!window.THREE) return stub;
   const T = THREE, canvas = $('#c'), stage = $('#stage');
   let renderer;
@@ -37,6 +37,32 @@ const Scene = (() => {
 
   // back wall
   const wallMat = M(0x15372f), wallMats = [wallMat];
+  // materials the colour scheme repaints, by their names in the Blender hall; each remembers its own colour for the heritage scheme
+  const PAINT = { Dado: [], Stone: [], Brass: [], Brass_d: [], Frame: [], Rope: [], Velvet_d: [], RoomWall: [] };
+  const PAINT_BY = { Dado: 'dado', Stone: 'stone', Brass: 'metal', Brass_d: 'metal', Frame: 'metal', Rope: 'rope', Velvet_d: 'rope', RoomWall: 'room' };
+  brass.userData.c0 = brass.color.clone(); PAINT.Brass.push(brass);
+  function paintWalls(){ const L = look(); for (const wm of wallMats) wm.color.copy(lin(typeof owned === 'function' && S && owned('refurb') ? L.wallUp : L.wall)); }
+  // the marble floor: its own green for the heritage scheme, otherwise the same marble in grey, tinted to suit the scheme
+  let floorMat = null, floorGrey = null;
+  function paintFloor(L){
+    if (!floorMat || !floorMat.userData.map0) return;
+    const m0 = floorMat.userData.map0;
+    if (L.floor == null){ if (floorMat.map !== m0){ floorMat.map = m0; floorMat.color.setRGB(1, 1, 1); floorMat.needsUpdate = true; } return; }
+    if (!floorGrey){ try {
+      const img = m0.image, w = img.width, h = img.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, w, h), p = d.data; let sum = 0; for (let i = 0; i < p.length; i += 4) sum += 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2];
+      const k = 150 / Math.max(1, sum / (p.length / 4));          // brighter, so the tint decides the colour
+      for (let i = 0; i < p.length; i += 4){ const v = Math.min(255, (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) * k); p[i] = p[i + 1] = p[i + 2] = v; }
+      x.putImageData(d, 0, 0); floorGrey = new T.CanvasTexture(cv);
+      for (const key of ['wrapS', 'wrapT', 'flipY', 'encoding', 'anisotropy', 'magFilter', 'minFilter']) floorGrey[key] = m0[key];
+      floorGrey.repeat.copy(m0.repeat); floorGrey.offset.copy(m0.offset); floorGrey.needsUpdate = true;
+    } catch (e) { return; } }
+    floorMat.map = floorGrey; floorMat.color.copy(lin(L.floor)); floorMat.needsUpdate = true;
+  }
+  function paintHall(){
+    const L = look(); paintWalls(); paintFloor(L);
+    for (const [n, ms] of Object.entries(PAINT)) for (const m of ms){ const v = L[PAINT_BY[n]]; if (v == null) m.color.copy(m.userData.c0); else m.color.copy(lin(v)); }
+  }
   mesh(new T.BoxGeometry(32, 10, 0.4), wallMat, 0, 5, -6.2, false);
   mesh(new T.BoxGeometry(32, 1.3, 0.12), M(0x0e2823), 0, 0.65, -5.95, false);
   mesh(new T.BoxGeometry(32, 0.08, 0.16), brass, 0, 1.32, -5.93, false);
@@ -70,7 +96,19 @@ const Scene = (() => {
     ctx.fillStyle = '#94aea5'; ctx.font = '500 36px "IBM Plex Mono", monospace'; ctx.fillText(foot, c.width / 2, c.height * 0.87);
     b.t.needsUpdate = true;
   }
-  function drawSign(){ const { ctx, c } = bSign; ctx.fillStyle = '#0d1f1b'; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = '#d9ab4f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 38px Archivo, Arial Narrow, sans-serif'; const f = S ? sceneFacts() : null, net = f && f.network ? `${f.branches} BRANCH${f.branches === 1 ? '' : 'ES'} · ${f.hubs} HUB${f.hubs === 1 ? '' : 'S'}` : ''; ctx.fillText('C O U N T I N G   H O U S E', c.width / 2, c.height / 2 + (net ? -10 : 2)); if (net){ ctx.fillStyle = '#9fc7b6'; ctx.font = '600 20px Archivo, Arial Narrow, sans-serif'; ctx.fillText(net, c.width / 2, c.height / 2 + 28); } bSign.t.needsUpdate = true; }
+  // the bank's brand as the player chose it (Brand in web/brand.js): its name over the door and its colours through the hall
+  let brandNow = { name: 'Counting House', scheme: 'heritage' };
+  const look = () => (typeof Brand !== 'undefined' ? Brand.look(brandNow.scheme) : { wall: 0x15372f, wallUp: 0x1f5246, sign: '#0d1f1b', ink: '#d9ab4f', sub: '#9fc7b6', top: 0x22324f, legs: 0x1b2433, tie: 0xc99a3e });
+  function drawSign(){
+    const { ctx, c } = bSign, L = look(); ctx.fillStyle = L.sign; ctx.fillRect(0, 0, c.width, c.height); ctx.fillStyle = L.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const f = S ? sceneFacts() : null, net = f && f.network ? `${f.branches} BRANCH${f.branches === 1 ? '' : 'ES'} · ${f.hubs} HUB${f.hubs === 1 ? '' : 'S'}` : '';
+    // letter-spaced capitals, shrunk to fit a long name
+    const words = brandNow.name.toLocaleUpperCase('en-GB').split(' '), spaced = words.map(w => [...w].join(' ')).join('   ');
+    let px = 38; ctx.font = `800 ${px}px Archivo, Arial Narrow, sans-serif`; let text = spaced;
+    if (ctx.measureText(text).width > c.width * 0.92){ text = words.map(w => [...w].join('\u2009')).join('  '); }
+    while (px > 18 && ctx.measureText(text).width > c.width * 0.92){ px -= 2; ctx.font = `800 ${px}px Archivo, Arial Narrow, sans-serif`; }
+    ctx.fillText(text, c.width / 2, c.height / 2 + (net ? -10 : 2));
+    if (net){ ctx.fillStyle = L.sub; ctx.font = '600 20px Archivo, Arial Narrow, sans-serif'; ctx.fillText(net, c.width / 2, c.height / 2 + 28); } bSign.t.needsUpdate = true; }
 
   // counter
   mesh(new T.BoxGeometry(11, 1.05, 0.9), walnut, 0, 0.525, -1.75);
@@ -205,7 +243,7 @@ const Scene = (() => {
   // plants and rope stanchions
   const pot = M(0xa5562c, { roughness:0.9 }), leafM = M(0x2f6b3a, { roughness:0.9 });
   for (const x of [-5.3, 3.0, 8.4]){ fmesh(new T.CylinderGeometry(0.24, 0.18, 0.5, 14), pot, x, 0.25, 7.2, true); for (let i = 0; i < 5; i++){ const l = fmesh(new T.SphereGeometry(0.24 - i * 0.02, 10, 8), leafM, x + Math.sin(i * 2.4) * 0.15, 0.7 + i * 0.22, 7.2 + Math.cos(i * 2.4) * 0.12, true); l.scale.y = 1.3; } }
-  const rope = M(0x7a1f2f, { roughness:0.9 });
+  const rope = M(0x7a1f2f, { roughness:0.9 }); rope.userData.c0 = rope.color.clone(); PAINT.Rope.push(rope);
   for (const sx of [-1, 1]){ let prev = null; for (let z = 0.0; z <= 5.5; z += 1.37){ const x = sx * 0.98; mesh(new T.CylinderGeometry(0.025, 0.025, 0.92, 8), brass, x, 0.46, z); mesh(new T.CylinderGeometry(0.13, 0.15, 0.04, 16), brass, x, 0.02, z); mesh(new T.SphereGeometry(0.045, 10, 8), brass, x, 0.94, z); if (prev != null){ const r = mesh(new T.CylinderGeometry(0.02, 0.02, 1.37, 6), rope, x, 0.84, (z + prev) / 2, false); r.rotation.x = Math.PI / 2; } prev = z; } }
 
   // coins & gilts
@@ -273,13 +311,13 @@ const Scene = (() => {
       sex: fem ? 'F' : 'M', age, seed: h, build: A ? A.build : 1, skin, hair, outfit,
       eye: dark ? (rnd() < 0.7 ? 'dark' : 'brown') : EYE_FOR[Math.floor(h * 71) % EYE_FOR.length],
       hairStyle: staff ? (fem ? 'bun' : 'short') : A ? A.hairStyle : fem ? pk(['long', 'bob', 'bun', 'pixie', 'ponytail', 'curly']) : pk(['short', 'short', 'crop', 'curly', age > 50 ? 'receding' : 'short', age > 58 ? 'bald' : 'crop']),
-      top: staff ? 0x22324f : A ? A.top : CLOTHES[Math.floor(h * 997) % CLOTHES.length],
-      legs: staff ? 0x1b2433 : A ? A.legs : pk(TROUSERS),
+      top: staff ? look().top : A ? A.top : CLOTHES[Math.floor(h * 997) % CLOTHES.length],
+      legs: staff ? look().legs : A ? A.legs : pk(TROUSERS),
       sleeves: o.winter || rnd() < 0.6 ? 'long' : 'short',
       skirt: A ? A.skirt : staff && fem && rnd() < 0.5,
       hat: A ? A.hat : null, hatCol: A ? A.hatCol : null, beard: A ? A.beard : null,
       specs: A ? A.specs : rnd() < (age > 50 ? 0.5 : 0.18), frame: [0x1a1410, 0x6b4a2a, 0x9a9a9a][Math.floor(h * 7) % 3],
-      tie: outfit === 'suit' && !fem ? (staff ? 0xc99a3e : [0x7a2f3f, 0x22324f, 0x2c5a3a][Math.floor(h * 11) % 3]) : null,
+      tie: outfit === 'suit' && !fem ? (staff ? look().tie : [0x7a2f3f, 0x22324f, 0x2c5a3a][Math.floor(h * 11) % 3]) : null,
       badge: staff, stick: !!(A && A.stick), bag: A ? A.bag : 0,
       bagCol: A && A.bag === 2 ? [0x2b2b2b, 0x22324f, 0x7a2f3f][Math.floor(h * 17) % 3] : [0x7a2f3f, 0x2b2b2b, 0x8a5a3b, 0xd9ab4f][Math.floor(h * 13) % 4],
       lanyard: outfit === 'jumper' || outfit === 'scrubs' ? (outfit === 'scrubs' ? 0x2c8a5a : 0x3b62a8) : null,
@@ -302,6 +340,15 @@ const Scene = (() => {
       pace: sp.temper ? ({ brisk: 3.1, flustered: 2.1, chatty: 2.2, calm: 2.3 }[sp.temper] || 2.4) * (sp.slow ? 0.7 : 1) : 2.4,
       cc: o.card || null, role: o.role || null, tell: null, sway: 0 });
     scene.add(g); folk.add(g); return g;
+  }
+  // the staff change into the new uniform: each is made again in the same place
+  function restaff(){
+    const again = p => { const q = makePerson(p.userData.o); q.position.copy(p.position); q.rotation.copy(p.rotation); q.visible = p.visible; q.scale.copy(p.scale);
+      const par = p.parent; if (par && par !== scene) par.add(q); if (par) par.remove(p); folk.delete(p); return q; };
+    for (let i = 0; i < tellers.length; i++) tellers[i] = again(tellers[i]);
+    analystP = again(analystP); greeterP = again(greeterP);
+    for (let i = 0; i < seatP.length; i++) seatP[i] = again(seatP[i]);
+    portraits.delete('trainer');
   }
   const folk = new Set();                 // everyone in the hall, for tapping on
   const drop = p => { scene.remove(p); folk.delete(p); Toons.say(p, null); };
@@ -464,7 +511,7 @@ const Scene = (() => {
     if (u.role === 'Inspector') return { name: 'Inspector from the regulator', sub: 'Regulator: ' + regStatus()[0], more: 'Here because the regulator is worried about the bank.' };
     if (u.role === 'Board member') return { name: 'Board member', sub: 'Board confidence: ' + (S.board ? boardBand(Math.round(S.board.conf)) : '—'), more: 'Walking the floor to see how things are run.' };
     if (u.role === 'Customer') return { name: 'Customer', sub: 'Just in to bank', more: u.mood === 'cross' ? 'Not happy with the bank.' : u.mood === 'happy' ? 'Happy with the bank.' : '' };
-    return { name: u.role || 'Staff', sub: 'Counting House staff', more: '' };
+    return { name: u.role || 'Staff', sub: brandNow.name + ' staff', more: '' };
   }
   canvas.addEventListener('click', e => {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, p = whoAt(x, y);
@@ -732,9 +779,10 @@ const Scene = (() => {
       o.receiveShadow = true;
       o.castShadow = !o.material.transparent && !/Floor|Rug|Wall|Dado|Window|Door|Poster|Board|Screen|Glass/.test(o.name);
       if (o.material.name === 'Wall' && !wallMats.includes(o.material)) wallMats.push(o.material);
+      if (PAINT[o.material.name] && !PAINT[o.material.name].includes(o.material)){ o.material.userData.c0 = o.material.color.clone(); PAINT[o.material.name].push(o.material); }
       const mn = o.material.name || '';
       o.material.envMapIntensity = /Brass|Frame|Steel/.test(mn) ? 1.0 : /Floor|RoomFloor/.test(mn) ? 0.3 : /Stone|CounterTop|Glass/.test(mn) ? 0.6 : 0.45;
-      if (mn === 'Floor') o.material.roughness = 0.42;
+      if (mn === 'Floor'){ o.material.roughness = 0.42; if (!floorMat){ floorMat = o.material; floorMat.userData.map0 = floorMat.map; } }
     });
     const hallG = by('Hall'), frontG = by('Front'), loungeG = by('Lounge'), roomG = by('Room'), anG = by('AnalystDesk'), appG = by('AppStand');
     if (!hallG || !frontG) return;
@@ -748,7 +796,7 @@ const Scene = (() => {
     minute = by('ClockMinute') || minute; hour = by('ClockHour') || hour;
     modelOn = true;
     if (anG) anG.visible = false; if (appG) appG.visible = false;
-    if (S){ atmosphere(); drawWindow(); drawPosters(); for (const wm of wallMats) wm.color.copy(lin(owned('refurb') ? 0x1f5246 : 0x15372f)); }
+    if (S){ atmosphere(); drawWindow(); drawPosters(); } paintHall();
   }
   (function loadModels(){
     const MD = window.BANK_MODELS; if (!MD || !T.GLTFLoader) return;
@@ -764,7 +812,7 @@ const Scene = (() => {
       screen(p, f = 0.6){ const v = p.getWorldPosition(new T.Vector3()); v.y += 1.95 * p.scale.y * f; v.project(cam); const r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; } }; },
     get isPaused(){ return paused; },
     sync(){
-      tellers[0].visible = owned('cashier'); for (const wm of wallMats) wm.color.copy(lin(owned('refurb') ? 0x1f5246 : 0x15372f));
+      tellers[0].visible = owned('cashier'); paintWalls();
       coins.count = Math.round(clamp(S.cash / 22, 0, COINS));
       gilts.count = Math.round(clamp(giltBook() / 120, 0, GMAX));
       // town
@@ -824,6 +872,12 @@ const Scene = (() => {
       if (d < -0.4) flashT = 1;
     },
     monthTurn(){ vaultSpin = reduce ? 0 : 1.6; },
+    // the bank's name and colour scheme: the sign, the hall's paint and trim, and the staff's uniforms
+    brand(b){
+      const nb = { name: (b && b.name) || 'Counting House', scheme: (b && b.scheme) || 'heritage' }, newScheme = nb.scheme !== brandNow.scheme;
+      if (!newScheme && nb.name === brandNow.name) return;
+      brandNow = nb; drawSign(); paintHall(); if (newScheme) restaff();
+    },
     visit(events){ try { visit(events); } catch (e) { console.warn('visit', e); } },
     // the trainer's face for the notes on the desk: the same cashier who stands at the middle window
     trainer(){ if (!portraits.has('trainer')) try { portraits.set('trainer', Toons.portrait(specFor({ hue: 0.913, staff:true, age:40 }))); } catch (e) { return null; } return portraits.get('trainer'); },

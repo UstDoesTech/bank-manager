@@ -97,6 +97,17 @@ The people show what the papers say, so a glance at the hall tells you as much a
 - **Comfort.** With reduced motion set on the device, flips, bobbing and pop-ups are instant. The hall has a light
   papercraft finish (card grain, a vignette and a slight tilt-shift blur), dropped on slow devices.
 
+### Your bank's name and colours
+
+The player names the bank and picks one of seven colour schemes (heritage green, navy and silver, claret and gold,
+teal and copper, plum and rose gold, graphite and coral, royal blue and orange): on the title screen for new games, and
+later from the Bank screen, under Branch, where "Rebrand the bank" changes them mid-game (a new name makes the local
+paper). The engine keeps the name and scheme with the game (`S.brand`, set by `opts.brand` at the start or the
+`rebrand` command, both checked by `cleanBrand`), and every letter and headline uses the name. A scheme repaints the hall's
+walls, pillars, trim, ropes and marble, the sign over the door, the staff's uniforms, the meeting room and the page's
+accent colours; schemes are fixed sets rather than free colours so text keeps its contrast in both themes. Names are
+private to the player's own game: the weekly leaderboard stays anonymous.
+
 ### A demo video of a release
 
 `tools/demo/make.sh` plays the game on a phone-sized screen and films it into a captioned portrait MP4

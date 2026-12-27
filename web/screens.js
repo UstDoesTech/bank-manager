@@ -147,7 +147,7 @@ function tabSel(name){
 }
 let ovReturn = null;
 function overlay(html){ Scene.setPaused(false); $('#pop').hidden = true; if (typeof view !== 'undefined') tabSel(); const o = $('#ov'); if (o.hidden) ovReturn = document.activeElement; o.innerHTML = `<div class="panel" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; o.hidden = false; const pn = o.querySelector('.panel'), hd = pn.querySelector('h2'); pn.scrollTop = 0; if (hd){ hd.id = 'ovTitle'; pn.setAttribute('aria-labelledby', 'ovTitle'); } else pn.setAttribute('aria-label', 'Bank Manager'); const b = $('#ovGo'); (b || pn).focus({ preventScroll:true }); }
-function closeOverlay(){ Scene.setPaused(false); menuConfirm = false; $('#pop').hidden = true; if (typeof view !== 'undefined') tabSel(); $('#ov').hidden = true; $('#ov').innerHTML = ''; if (ovReturn && ovReturn.isConnected){ try { ovReturn.focus({ preventScroll:true }); } catch (e) {} } ovReturn = null; }
+function closeOverlay(){ Scene.setPaused(false); menuConfirm = false; if (typeof S !== 'undefined' && S) Brand.show(S.brand); $('#pop').hidden = true; if (typeof view !== 'undefined') tabSel(); $('#ov').hidden = true; $('#ov').innerHTML = ''; if (ovReturn && ovReturn.isConnected){ try { ovReturn.focus({ preventScroll:true }); } catch (e) {} } ovReturn = null; }
 
 /* recurring customers: the household behind a name, with the month's budget, the credit score over time and what has happened to them */
 function nameHTML(c){
@@ -472,7 +472,7 @@ function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e)
 function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && s.v === 2 ? migrate(s) : null; } catch (e) { return null; } }
 function clearSave(){ try { localStorage.removeItem(KEY); } catch (e) {} }
 
-function begin3(){ lastM = null; Scene.sync(); Scene.boards(); Scene.setCard(true); hud(false); }
+function begin3(){ lastM = null; Brand.show(S && S.brand); Scene.sync(); Scene.boards(); Scene.setCard(true); hud(false); }
 function play(){
   closeOverlay(); begin3(); served = null; openKey = null; $('#app').dataset.msg = '';
   if (S.over){ endScreen(); return; }
