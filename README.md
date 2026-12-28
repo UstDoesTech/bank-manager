@@ -94,16 +94,25 @@ The people show what the papers say, so a glance at the hall tells you as much a
 - **Less reading.** The customer's words sit in a speech bubble beside their head; the trainer's note has the trainer's
   face and marks the fields it talks about; worried advisers speak up in the meeting room, and the name plates show a
   tick, an exclamation mark or a cross as well as a colour. Tap anyone in the hall to see who they are.
-- **Comfort.** With reduced motion set on the device, flips, bobbing and pop-ups are instant. The hall has a light
-  papercraft finish (card grain, a vignette and a slight tilt-shift blur), dropped on slow devices.
+- **Comfort.** "Less motion" (or the device's reduced-motion setting) makes flips, bobbing and pop-ups instant. The hall
+  has a light papercraft finish (card grain, a vignette and a slight tilt-shift blur), which can be turned off under
+  "Text size, theme and volume" and is dropped on slow devices.
+- **Without the pictures.** Every photo has a description built from the same appearance data the picture is drawn
+  from (skin tone on a neutral scale, hair, beard, glasses, headwear), so an ID photo can be compared with the face at the
+  counter by ear. The customer's words and the result of each decision are announced, pop-ups keep keyboard focus
+  inside them, and the tap-to-see-who card has no time limit.
+- **Phones.** The window view steps back and looks over the counter on a short, wide screen, so the customer and the
+  queue's body language stay in view; the customer's words show two lines with a More button.
+- **Returning faces.** A face seen at an earlier application comes back a little changed (glasses on or off, or a new
+  hairstyle), as a person would, so spotting it stays a judgement.
 
 ### Your bank's name and colours
 
 The player names the bank and picks one of seven colour schemes (heritage green, navy and silver, claret and gold,
 teal and copper, plum and rose gold, graphite and coral, royal blue and orange) on the title screen, free, as the bank is
 founded. Changing them later is a full rebrand, a £3m deal (`REBRAND_COST`): under Bank > Branch, "Plan a rebrand" previews
-the new look, shows the capital ratio before and after paying for it (at the start of a game a rebrand would sink the
-bank), and asks twice. It is paid in cash, booked as a cost, and makes the local paper. The engine keeps the name and
+the new look and shows the capital ratio before and after paying for it. It is locked while paying would take capital
+below the regulator's minimum (the engine refuses it too, and says how much more capital it would take), and it asks twice. It is paid in cash, booked as a cost, and makes the local paper. The engine keeps the name and
 scheme with the game (`S.brand`, set by `opts.brand` at the start or the `rebrand` command, both checked by
 `cleanBrand`), and every letter and headline uses the name. A scheme repaints the hall's
 walls, pillars, trim, ropes and marble, the sign over the door, the staff's uniforms, the meeting room and the page's

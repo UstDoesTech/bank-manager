@@ -368,6 +368,8 @@ details.more > *:not(summary){margin-top:10px}
   .panel{border-radius:16px;border-bottom:1px solid var(--line);max-height:90%}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* the game's own 'Less motion' setting does the same as the device's */
+html[data-motion="less"] *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 .panel .dim{color:var(--muted);font-size:calc(12.5px*var(--ts));margin:0}
 .lq{border:0;border-top:1px solid var(--line);padding:10px 0 0;margin:0;display:grid;gap:6px}.lq legend{padding:0;font-size:calc(14px*var(--ts));color:var(--text)}
 .hbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}.hbar .out{background:var(--brass)}.hbar .kept{background:var(--good)}
@@ -533,7 +535,7 @@ input[type="range"]{width:100%;accent-color:var(--brass)}
 #app[data-booth="1"] #dio{background:radial-gradient(ellipse 80% 75% at 50% 45%,transparent 62%,rgba(24,14,6,.26) 100%)}
 
 /* the customer's words, beside their head when there is room (Scene.js places it) */
-#bubble.at{border-radius:14px;max-width:min(46%,360px);animation:none;border:2px solid #2b211c;box-shadow:3px 4px 0 rgba(20,12,6,.35)}
+#bubble.at{border-radius:14px;max-width:min(40%,320px);animation:none;border:2px solid #2b211c;box-shadow:3px 4px 0 rgba(20,12,6,.35)}
 #bubble.at::before{content:"";position:absolute;left:-12px;top:16px;border:7px solid transparent;border-right:9px solid #2b211c;border-left:0}
 #bubble.at::after{content:"";position:absolute;left:-8px;top:18px;border:5px solid transparent;border-right:7px solid var(--paper);border-left:0}
 
@@ -609,3 +611,34 @@ html[data-scheme="royal"]{--sch-hall:#0c1534;--sch-hall-2:#122049;--sch-hall-3:#
 .rbcost .bad{color:var(--bad)}
 .rbgo{display:flex;flex-wrap:wrap;gap:8px}
 #rbGo.danger{border-color:var(--bad);color:var(--bad)}
+
+/* with less motion, the payslip simply appears on the counter instead of sliding */
+@media (prefers-reduced-motion:reduce){.slip{animation:none!important}}
+html[data-motion="less"] .slip{animation:none!important}
+/* the papercraft finish (grain, shading at the edges, the soft focus) can be turned off in Display */
+html[data-finish="off"] #dio{display:none}
+/* the customer's words on a phone: up to two lines, and More shows the rest */
+@media (max-width:520px){
+  #bubble{align-items:flex-start;cursor:pointer}
+  #bubble p{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+  #bubble.full p{-webkit-line-clamp:unset;line-clamp:none;display:block}
+  /* the counter clock tucks into the bottom-right corner, clear of the customer */
+  #clock{left:auto;right:8px;bottom:8px;grid-template-columns:52px auto;gap:6px;padding:3px 7px}
+  #clock .ck-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+/* the ID strip on a narrow screen: the two photos side by side above the fields, so long numbers keep their room */
+@media (max-width:520px){
+  .idstrip.two{grid-template-columns:auto auto minmax(0,1fr)}
+  .idstrip.two .db{grid-column:1 / -1}
+  .idstrip.two figure{justify-self:start}
+}
+
+.bmore{display:none}
+@media (max-width:520px){ #bubble .bmore{display:inline-block;flex:0 0 auto;align-self:flex-end;font:inherit;font-size:calc(11.5px*var(--ts));font-weight:800;background:none;border:0;padding:0 2px;color:var(--ink);text-decoration:underline;cursor:pointer} #bubble.full{flex-wrap:wrap} }
+.rbask{margin:6px 0 0;font-size:calc(13.5px*var(--ts));font-weight:700}
+.rbask:empty{display:none}
+#whois{padding-right:30px}
+#whois .wx{position:absolute;top:4px;right:4px;width:28px;height:28px;border:0;background:none;font:inherit;font-size:20px;line-height:1;color:var(--ink);cursor:pointer;border-radius:6px}
+/* the bubble's tail on the right when it sits to the left of the head */
+#bubble.at.left::before{left:auto;right:-12px;border-right:0;border-left:9px solid #2b211c}
+#bubble.at.left::after{left:auto;right:-8px;border-right:0;border-left:7px solid var(--paper)}

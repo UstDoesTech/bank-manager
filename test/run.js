@@ -976,7 +976,10 @@ for (const pol of ALL()) for (const seed of [3, 17]){
   assert.strictEqual(E.cleanBrand({ name: 'A'.repeat(29), scheme: 'teal' }).name, 'Counting House'); n++;
   E.dispatch({ type: 'newGame', seed: 8, opts: { brand: { name: 'Fenwick & Daughters', scheme: 'claret' } } });
   assert.strictEqual(E.S.brand.name, 'Fenwick & Daughters'); assert.strictEqual(E.S.inbox[0].subject, 'Welcome to Fenwick & Daughters'); n++;
-  // a rebrand mid-game is a £3m deal: paid in cash, booked as a cost, straight off capital
+  // a rebrand mid-game is a £3m deal, locked while paying for it would breach the regulator's minimum
+  assert(E.rebrandShort() > 0); assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } }), /minimum/); assert.strictEqual(E.bankName(), 'Fenwick & Daughters'); n++;
+  E.S.cash += 40000; delete E.S.ledger; E.openLedger('test: a bank that has grown');          // a bank that has grown a great deal (a shortcut, so the ledger is opened again)
+  assert.strictEqual(E.rebrandShort(), 0);
   const cash0 = E.S.cash, after = E.rebrandAfter();
   E.dispatch({ type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } });
   assert.strictEqual(E.bankName(), 'Northern Thrift'); assert(E.S.news.some(x => x.head === 'Fenwick & Daughters becomes Northern Thrift in £3m rebrand')); n++;

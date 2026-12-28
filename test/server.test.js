@@ -318,17 +318,17 @@ test('weekly challenge: one seed and set of options per week for everyone, and a
   assert.strictEqual((await call('GET', '/api/challenge/leaderboard?week=1999-W01')).json.players, 0);
 });
 
-test('branding: a game starts under the player\'s name and colours, can be rebranded, refuses bad names, and the replay agrees', async () => {
+test('branding: a game starts under the player\'s name and colours, refuses bad names and unaffordable rebrands, and the replay agrees', async () => {
   const cookie = await newPlayer('brand@example.com');
   const g = await call('POST', '/api/games', { brand: { name: 'Fenwick & Daughters', scheme: 'claret', extra: 'x' } }, cookie);
   assert.strictEqual(g.status, 201); assert.deepStrictEqual(g.json.state.brand, { name: 'Fenwick & Daughters', scheme: 'claret' });
   assert.strictEqual(g.json.state.inbox[0].subject, 'Welcome to Fenwick & Daughters');
   const bad = await call('POST', '/api/games/' + g.json.id + '/commands', { seq: 2, command: { type: 'rebrand', brand: { name: '<b>', scheme: 'navy' } } }, cookie);
   assert.notStrictEqual(bad.status, 200);
-  const ok = await call('POST', '/api/games/' + g.json.id + '/commands', { seq: 2, command: { type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal', sneaky: 1 } } }, cookie);
-  assert.strictEqual(ok.status, 200); assert.deepStrictEqual(ok.json.state.brand, { name: 'Northern Thrift', scheme: 'teal' });
-  const stored = (await pool.query("SELECT payload FROM bank.command WHERE game_id = $1 AND seq = 2", [g.json.id])).rows[0];
-  assert.deepStrictEqual(stored.payload.brand, { name: 'Northern Thrift', scheme: 'teal' });
+  // a new bank cannot afford a £3m rebrand without breaching the capital minimum, so the server refuses it too
+  const locked = await call('POST', '/api/games/' + g.json.id + '/commands', { seq: 2, command: { type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } } }, cookie);
+  assert.notStrictEqual(locked.status, 200);
+  assert.strictEqual((await pool.query('SELECT count(*)::int AS n FROM bank.command WHERE game_id = $1', [g.json.id])).rows[0].n, 1);
   assert.strictEqual((await verifyGame(pool, host, g.json.id)).ok, true);
   // a name that will not do is dropped at the start, and the game starts as Counting House
   const plain = await call('POST', '/api/games', { brand: { name: '!!', scheme: 'heritage' } }, cookie);

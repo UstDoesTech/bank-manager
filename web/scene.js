@@ -1,6 +1,7 @@
 /* ================= SCENE ================= */
 const $ = s => document.querySelector(s);
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// less motion: the device's setting, or the game's own (Display in ui.js sets this and tells the scene)
+let reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Scene = (() => {
   const stub = { brand(){}, boardroom(){ return null; }, sync(){}, setCard(){}, react(){}, monthTurn(){}, boards(){}, setView(){}, setPaused(){}, isPaused: false, snapshot(){ return null; }, visit(){}, portrait(){ return null; }, trainer(){ return null; } };
@@ -482,12 +483,16 @@ const Scene = (() => {
     let p = [...people.values()].find(x => x.userData.front);
     if (lastServed && lastServed.parent === scene && Math.hypot(lastServed.position.x - QUEUE[0][0], lastServed.position.z - QUEUE[0][1]) < 0.7) p = lastServed;
     const on = !bubEl.hidden && mode === 'booth' && p && stage.clientWidth >= 600 && (p === lastServed || p.position.distanceTo(p.userData.t) < 0.6);
-    if (!on){ if (bubEl.classList.contains('at')){ bubEl.classList.remove('at'); bubEl.style.left = bubEl.style.top = ''; } return; }
+    if (!on){ if (bubEl.classList.contains('at')){ bubEl.classList.remove('at', 'left'); bubEl.style.left = bubEl.style.top = ''; } return; }
     hv.copy(p.position); hv.y = 1.95 * p.scale.y; hv.project(cam);
     const W = stage.clientWidth, H = stage.clientHeight, x = (hv.x + 1) / 2 * W, y = (1 - hv.y) / 2 * H;
     if (hv.z > 1 || x < 0 || x > W){ bubEl.classList.remove('at'); return; }
-    const bw = bubEl.offsetWidth, bh = bubEl.offsetHeight;
-    bubEl.classList.add('at'); bubEl.style.left = Math.round(clamp(x + H * 0.11, 8, W - bw - 8)) + 'px'; bubEl.style.top = Math.round(clamp(y - bh * 0.2, 8, H - bh - 8)) + 'px';
+    const bw = bubEl.offsetWidth, bh = bubEl.offsetHeight, top = Math.round(clamp(y - bh * 0.2, 8, H - bh - 8));
+    // beside the head, on whichever side covers fewer of the people queuing behind (so their body language stays in view)
+    const heads = []; for (const [, q] of people) if (q !== p && q.visible){ hv.copy(q.position); hv.y = 1.3 * q.scale.y; hv.project(cam); heads.push([(hv.x + 1) / 2 * W, (1 - hv.y) / 2 * H]); }
+    const side = s => { const l = s > 0 ? clamp(x + H * 0.11, 8, W - bw - 8) : clamp(x - H * 0.11 - bw, 8, W - bw - 8); return [l, heads.filter(([hx, hy]) => hx > l - 20 && hx < l + bw + 20 && hy > top - 30 && hy < top + bh + 60).length]; };
+    const R = side(1), L = side(-1), [left, onLeft] = L[1] < R[1] ? [L[0], true] : [R[0], false];
+    bubEl.classList.add('at'); bubEl.classList.toggle('left', onLeft); bubEl.style.left = Math.round(left) + 'px'; bubEl.style.top = top + 'px';
   }
   // tap someone in the hall to see who they are
   const whoEl = document.createElement('div'); whoEl.id = 'whois'; whoEl.hidden = true; whoEl.setAttribute('role', 'status'); stage.appendChild(whoEl);
@@ -516,11 +521,14 @@ const Scene = (() => {
   canvas.addEventListener('click', e => {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, p = whoAt(x, y);
     if (!p){ whoEl.hidden = true; return; }
-    const w = whoInfo(p); whoEl.innerHTML = `<b>${escH(w.name)}</b><span>${escH(w.sub)}</span>${w.more ? `<p>${escH(w.more)}</p>` : ''}`; whoEl.hidden = false;
+    const w = whoInfo(p); whoEl.innerHTML = `<button type="button" class="wx" aria-label="Close">×</button><b>${escH(w.name)}</b><span>${escH(w.sub)}</span>${w.more ? `<p>${escH(w.more)}</p>` : ''}`; whoEl.hidden = false;
+    whoEl.querySelector('.wx').onclick = () => { whoEl.hidden = true; canvas.focus && canvas.focus(); };
     whoEl.style.left = Math.round(clamp(x - 110, 8, stage.clientWidth - 228)) + 'px'; whoEl.style.top = Math.round(clamp(y - whoEl.offsetHeight - 14, 8, stage.clientHeight - whoEl.offsetHeight - 8)) + 'px';
-    clearTimeout(whoEl.t); whoEl.t = setTimeout(() => { whoEl.hidden = true; }, 4200);
+    // it stays until you tap elsewhere, close it or press Escape: no time limit to read it
     if (p.userData.front){ const md = $('#mainDoc'); if (md){ md.classList.remove('flash'); void md.offsetWidth; md.classList.add('flash'); } }
   });
+  // Escape closes the card, and only the card (it does not also open the game menu)
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !whoEl.hidden){ whoEl.hidden = true; e.stopImmediatePropagation(); } }, true);
   const escH = v => String(v).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]);
 
   // wealth lounge (shown once the wealth arm exists)
@@ -577,7 +585,11 @@ const Scene = (() => {
   function preset(){
     const a = cam.aspect || 1;
     const vf = hdeg => clamp(T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(hdeg) / 2) / Math.max(a, 0.5))), 34, 76);
-    if (mode === 'booth'){ want.pos.set(0, 1.76, -2.75); want.tgt.set(0, 1.12, 2.2); want.fov = vf(a < 1.2 ? 52 : 58); }
+    // a short, wide window (a phone held upright gives the hall a strip about 200px tall): step back and look down over
+    // the counter, so the customer shows from the chest up and the queue's body language is in view
+    const strip = a > 1.55 && (stage.clientHeight || 999) < 320;
+    if (mode === 'booth' && strip){ want.pos.set(0, 2.5, -3.8); want.tgt.set(0, 0.9, 2.2); want.fov = vf(60); }
+    else if (mode === 'booth'){ want.pos.set(0, 1.76, -2.75); want.tgt.set(0, 1.12, 2.2); want.fov = vf(a < 1.2 ? 52 : 58); }
     else { const tall = a < 1.15; want.pos.set(0, tall ? 6.4 : 6.2, tall ? 10.4 : 10.2); want.tgt.set(0, tall ? 1.7 : 1.2, -1.8); want.fov = a > 2.6 ? 30 : Math.max(vf(64), a > 1.6 ? 46 : 0); if (a > 2.6) want.tgt.y = 1.9; }
     tellers[1].visible = mode !== 'booth'; warm.intensity = mode === 'booth' ? 0.6 : 0.78; greeterP.visible = mode !== 'booth' && !!sceneNow.refurb; analystP.visible = mode !== 'booth' && !!sceneNow.analyst; front.visible = mode === 'booth'; faceLight.intensity = (mode === 'booth' ? 1.6 : 0.6) * (ENV < 1 ? 0.62 : 1);
     const ab = $('#app'); if (ab) ab.dataset.booth = mode === 'booth' ? '1' : '';
@@ -844,7 +856,10 @@ const Scene = (() => {
       const winter = [10, 11, 0, 1].includes(S.month), season = seasonNow();
       upcoming.forEach((c, slot) => {
         let p = people.get(pkey(c)); const q = QUEUE[slot];
-        if (!p){ p = makePerson({ hue:c.who.hue, age:c.who.age, winter, season, who:c.who, card:c }); if (instant) p.position.set(q[0], 0, q[1]); else { p.position.copy(ENTRY); p.userData.via = LANE_IN.clone(); } people.set(pkey(c), p); }
+        // the face as the player sees it (a returning face comes back a little changed: see shownWho in ui.js)
+        const who = typeof shownWho === 'function' ? shownWho(c) : c.who, lk = who.look ? JSON.stringify(who.look) : '';
+        if (p && p.userData.lk !== lk){ const old = p; p = null; people.delete(pkey(c)); p = makePerson({ hue:c.who.hue, age:c.who.age, winter, season, who, card:c }); p.position.copy(old.position); p.rotation.copy(old.rotation); p.userData.t.copy(old.userData.t); drop(old); people.set(pkey(c), p); p.userData.lk = lk; }
+        if (!p){ p = makePerson({ hue:c.who.hue, age:c.who.age, winter, season, who, card:c }); p.userData.lk = lk; if (instant) p.position.set(q[0], 0, q[1]); else { p.position.copy(ENTRY); p.userData.via = LANE_IN.clone(); } people.set(pkey(c), p); }
         p.userData.cc = c; p.userData.t.set(q[0], 0, q[1]); p.userData.speed = p.userData.pace || 2.4; p.userData.front = slot === 0;
         setTell(p, tellOf(c, slot));
         const tm = p.userData.temper;

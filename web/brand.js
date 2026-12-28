@@ -45,7 +45,7 @@ const Brand = (() => {
       <input type="text" id="${id}Name" maxlength="28" autocomplete="off" spellcheck="false" placeholder="${esc(BANK_DEFAULT)}" value="${f.name === BANK_DEFAULT ? '' : esc(f.name)}">
       <p class="bpmsg" id="${id}Msg" role="status"></p>
       <span class="eyebrow" id="${id}Lab">Colours</span>
-      <div class="swatches" role="radiogroup" aria-labelledby="${id}Lab">${Object.entries(BRANDS).map(([k, s]) => `<button type="button" role="radio" data-sch="${k}" aria-checked="${k === f.scheme}" aria-label="${esc(s.label)}" title="${esc(s.label)}"><i style="background:${s.sw[0]}"><b style="background:${s.sw[1]}"></b></i></button>`).join('')}</div>
+      <div class="swatches" role="radiogroup" aria-labelledby="${id}Lab">${Object.entries(BRANDS).map(([k, s]) => `<button type="button" role="radio" data-sch="${k}" aria-checked="${k === f.scheme}" tabindex="${k === f.scheme ? 0 : -1}" aria-label="${esc(s.label)}" title="${esc(s.label)}"><i style="background:${s.sw[0]}"><b style="background:${s.sw[1]}"></b></i></button>`).join('')}</div>
       <p class="bpname" id="${id}Sch">${esc(look(f.scheme).label)}</p>
     </div>`;
   }
@@ -57,7 +57,7 @@ const Brand = (() => {
       const nb = why ? null : cleanBrand({ name: typed, scheme: cur.scheme }); onChange(nb, !why); };
     name.oninput = () => emit();
     root.querySelector('.swatches').onclick = e => { const btn = e.target.closest('[data-sch]'); if (!btn) return; cur.scheme = btn.dataset.sch;
-      root.querySelectorAll('[data-sch]').forEach(x => x.setAttribute('aria-checked', x === btn)); document.getElementById(id + 'Sch').textContent = look(cur.scheme).label; emit(); };
+      root.querySelectorAll('[data-sch]').forEach(x => { x.setAttribute('aria-checked', x === btn); x.tabIndex = x === btn ? 0 : -1; }); document.getElementById(id + 'Sch').textContent = look(cur.scheme).label; emit(); };
     root.querySelector('.swatches').onkeydown = e => {       // arrow keys move through the schemes, as in any radio group
       if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return; e.preventDefault();
       const ks = Object.keys(BRANDS), i = ks.indexOf(cur.scheme), n = ks[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : ks.length - 1)) % ks.length];

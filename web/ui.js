@@ -63,20 +63,26 @@ const Snd = (() => {
     set volume(x){ vol = Math.min(1, Math.max(0, +x || 0)); try { localStorage.setItem('bm-volume', String(vol)); } catch (e) {} if (master) master.gain.value = vol; },
   };
 })();
-/* ---------- Display settings: text size and theme. Kept on this device only; they never touch the game. ---------- */
+/* ---------- Display settings: text size, theme, motion and the hall's papercraft finish. Kept on this device only; they never touch the game. ---------- */
 const Display = (() => {
-  const KEY = 'bm-display', v = { ts: 'normal', theme: 'system' };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (['normal', 'large', 'larger'].includes(s.ts)) v.ts = s.ts; if (['system', 'dark', 'light'].includes(s.theme)) v.theme = s.theme; } catch (e) {}
-  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+  const KEY = 'bm-display', v = { ts: 'normal', theme: 'system', motion: 'system', finish: 'on' };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (['normal', 'large', 'larger'].includes(s.ts)) v.ts = s.ts; if (['system', 'dark', 'light'].includes(s.theme)) v.theme = s.theme;
+    if (['system', 'less'].includes(s.motion)) v.motion = s.motion; if (['on', 'off'].includes(s.finish)) v.finish = s.finish; } catch (e) {}
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null, mm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   function apply(){
     const root = document.documentElement;
     if (v.ts === 'normal') delete root.dataset.ts; else root.dataset.ts = v.ts;
     root.dataset.theme = v.theme === 'light' || (v.theme === 'system' && mq && mq.matches) ? 'light' : 'dark';
+    reduce = v.motion === 'less' || !!(mm && mm.matches);
+    if (reduce) root.dataset.motion = 'less'; else delete root.dataset.motion;
+    if (v.finish === 'off') root.dataset.finish = 'off'; else delete root.dataset.finish;
+    if (typeof Toons !== 'undefined') Toons.setReduced(reduce);
     if (typeof Scene !== 'undefined' && Scene.themeChanged) Scene.themeChanged();
   }
   if (mq && mq.addEventListener) mq.addEventListener('change', apply);
+  if (mm && mm.addEventListener) mm.addEventListener('change', apply);
   apply();
-  return { get ts(){ return v.ts; }, get theme(){ return v.theme; }, set(k, x){ v[k] = x; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} apply(); } };
+  return { get ts(){ return v.ts; }, get theme(){ return v.theme; }, get motion(){ return v.motion; }, get finish(){ return v.finish; }, set(k, x){ v[k] = x; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} apply(); } };
 })();
 function displayScreen(back){
   const seg = (id, label, key, cur, items) => `<div class="lvl"><span id="${id}" class="eyebrow">${label}</span><div class="seg three" role="group" aria-labelledby="${id}">${items.map(([k, t]) => `<button type="button" data-${key}="${k}" aria-pressed="${k === cur}">${t}</button>`).join('')}</div></div>`;
@@ -84,6 +90,8 @@ function displayScreen(back){
     <div class="acct">
       ${seg('dsTs', 'Text size', 'ts', Display.ts, [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']])}
       ${seg('dsTh', 'Theme', 'th', Display.theme, [['system', 'Same as device'], ['dark', 'Dark'], ['light', 'Light']])}
+      ${seg('dsMo', 'Motion', 'mo', Display.motion, [['system', 'Same as device'], ['less', 'Less motion']]).replace('seg three', 'seg')}
+      ${seg('dsFi', 'Papercraft finish on the hall', 'fi', Display.finish, [['on', 'On'], ['off', 'Off: sharper, no shading']]).replace('seg three', 'seg')}
       <div class="lvl"><label for="dsVol" class="eyebrow">Volume <output id="dsVolOut" for="dsVol">${Math.round(Snd.volume * 100)}%</output></label><input type="range" id="dsVol" min="0" max="100" step="5" value="${Math.round(Snd.volume * 100)}"></div>
       <button type="button" class="btn neutral" id="dsSnd" aria-pressed="${Snd.on}">${Snd.on ? 'Sound on' : 'Sound off'}</button>
       <button type="button" class="btn primary" id="dsBack">Back</button>
@@ -91,6 +99,8 @@ function displayScreen(back){
   const press = (sel, x) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', b === x));
   $('#ov').querySelector('[aria-labelledby="dsTs"]').onclick = e => { const b = e.target.closest('[data-ts]'); if (!b) return; Display.set('ts', b.dataset.ts); press('#ov [data-ts]', b); };
   $('#ov').querySelector('[aria-labelledby="dsTh"]').onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; Display.set('theme', b.dataset.th); press('#ov [data-th]', b); };
+  $('#ov').querySelector('[aria-labelledby="dsMo"]').onclick = e => { const b = e.target.closest('[data-mo]'); if (!b) return; Display.set('motion', b.dataset.mo); press('#ov [data-mo]', b); };
+  $('#ov').querySelector('[aria-labelledby="dsFi"]').onclick = e => { const b = e.target.closest('[data-fi]'); if (!b) return; Display.set('finish', b.dataset.fi); press('#ov [data-fi]', b); };
   $('#dsVol').oninput = e => { Snd.volume = e.target.value / 100; $('#dsVolOut').textContent = e.target.value + '%'; };
   $('#dsVol').onchange = () => { if (Snd.on) Snd.play('coin'); };
   $('#dsSnd').onclick = () => { Snd.toggle(); const b = $('#dsSnd'); b.textContent = Snd.on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', Snd.on); sndBtn(); };
@@ -145,11 +155,37 @@ function setView(v){
 const SKIN_C = ['#f1c9a5','#d8a47f','#b07a52','#8a5a3c','#5c3b28','#e6b98f'], CLOTH_C = ['#3b62a8','#b84a5a','#2c8a5a','#d9ab4f','#6a4fa0','#2f7f8f','#8a5a3b','#c9c2b0','#444f63','#b86b3a','#7a2f3f','#55705a'], HAIR_C = ['#1a120c','#3b2a1a','#7a5a32','#b9b2a5','#111111'];
 // The passport-style photo on an ID document. With the characters option it follows the person's look.
 const hexC = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
+// A photo in words, from the same appearance data the picture is drawn from, so a player who cannot see the picture can
+// still compare an ID photo with the face at the counter (a forged ID can differ only in skin tone or hair).
+const SKIN_WORDS = ['very light', 'light', 'light-medium', 'medium', 'medium-brown', 'brown', 'dark brown', 'very dark'];
+const HAIR_WORDS = { 0x15100c: 'black', 0x241912: 'very dark brown', 0x3b2a1a: 'dark brown', 0x6e4f2e: 'brown', 0x8a4a22: 'auburn', 0xb5562a: 'ginger', 0xc9a46a: 'dark blonde', 0xe0c48a: 'blonde', 0xb9b2a5: 'grey', 0xdcd8d0: 'light grey', 0x8e8a84: 'dark grey', 0xf0ede6: 'white' };
+function describeLook(L){
+  if (!L || !L.p) return '';
+  const c = HAIR_WORDS[L.hc] || 'dark', covered = L.hat === 'hijab' || L.hat === 'turban';
+  const hair = covered ? null : ({ long: `long ${c} hair`, bob: `a ${c} bob`, bun: `${c} hair in a bun`, ponytail: `${c} hair in a ponytail`, curly: `curly ${c} hair`, pixie: `short ${c} pixie-cut hair`,
+    braids: `${c} braids`, short: `short ${c} hair`, crop: `close-cropped ${c} hair`, receding: `receding ${c} hair`, bald: 'a bald head' })[L.hair] || `${c} hair`;
+  const beard = L.beard ? ({ full: 'a full beard', short: 'a short beard', tache: 'a moustache', goatee: 'a goatee' })[L.beard] : null;
+  const skin = SKIN_TONES.indexOf(L.skin), f = [skin >= 0 ? `${SKIN_WORDS[skin]} skin` : null, hair, beard, L.specs ? 'glasses' : null].filter(Boolean);
+  const hat = L.hat ? ({ hijab: 'a headscarf', turban: 'a turban', flatcap: 'a flat cap', beanie: 'a beanie', cap: 'a cap' })[L.hat] : null;
+  return `${L.p === 'f' ? 'Woman' : 'Man'} with ${f.length > 1 ? f.slice(0, -1).join(', ') + ' and ' + f[f.length - 1] : f[0]}${hat ? ', wearing ' + hat : ''}`;
+}
+// A face that has been seen at an earlier application comes back a little changed (glasses on or off, or a new
+// hairstyle), as a real person would, so spotting it stays a judgement. Decided only from faces the player has seen.
+const lookKey = L => JSON.stringify([L.p, L.skin, L.hc, L.hair, L.hat, L.beard, L.specs, L.build]);
+function shownWho(c){
+  if (!c || !c.who || !c.who.look || c.kind !== 'onboard' || typeof S === 'undefined' || !S) return c && c.who;
+  const k = lookKey(c.who.look);
+  if (!facesGet().some(f => f.id !== c.id && lookKey(f.raw || f.look) === k)) return c.who;
+  const L = Object.assign({}, c.who.look), covered = L.hat === 'hijab' || L.hat === 'turban';
+  if (c.id % 2 || covered) L.specs = L.specs ? 0 : 1;
+  else { const st = L.p === 'f' ? ['long', 'bob', 'bun', 'ponytail', 'curly', 'pixie'] : ['short', 'crop', 'curly', 'long']; L.hair = st[(st.indexOf(L.hair) + 1 + c.id % 3) % st.length]; }
+  return Object.assign({}, c.who, { look: L });
+}
 function photoHTML(who){
   // With the 3D scene running, the photo is the person themselves, drawn in the same papercraft style as the hall.
   const shot = A3 => A3 && typeof Scene !== 'undefined' && Scene.portrait ? Scene.portrait(who) : null;
-  const h = who.hue || 0.5, A = appearance(who), src = shot(A);
-  if (src) return `<div class="photo photo-3d"><img src="${src}" alt=""></div>`;
+  const h = who.hue || 0.5, A = appearance(who), src = shot(A), alt = esc(describeLook(who.look));
+  if (src) return `<div class="photo photo-3d"><img src="${src}" alt="${alt}"></div>`;
   if (!A) return `<div class="photo" style="background:#a9bccd"><b style="background:${CLOTH_C[Math.floor(h * 997) % CLOTH_C.length]}"></b><i style="background:${SKIN_C[Math.floor(h * 131) % SKIN_C.length]}"></i><u style="background:${(who.age || 0) > 62 ? '#b9b2a5' : HAIR_C[Math.floor(h * 53) % HAIR_C.length]}"></u></div>`;
   const hair = hexC(A.hair), covered = A.hat === 'hijab' || A.hat === 'turban';
   const back = !covered && ['long', 'braids', 'ponytail', 'curly', 'bob'].includes(A.hairStyle) ? `<q style="background:${hair};${A.hairStyle === 'bob' ? 'height:34px' : A.hairStyle === 'curly' ? 'width:46px;margin-left:-23px;height:40px' : ''}"></q>` : '';
@@ -185,10 +221,10 @@ function docHTML(c, d, i){
   const who = i === 0 ? `<div class="who-row"><strong>${nameHTML(c)}${c.who.age ? ', ' + c.who.age : ''}</strong><span>${esc(c.who.sub)}</span></div>` : '';
   return `<header class="dh">${esc(d.t)}<span>${d.s === 'note' ? '' : ref}</span></header><dl class="db">${who}${d.rows.map(fieldHTML).join('')}</dl>`;
 }
-const idWho = c => c.idLook ? Object.assign({}, c.who, { look: c.idLook }) : c.who;
+const idWho = c => c.idLook ? Object.assign({}, c.who, { look: c.idLook }) : shownWho(c);
 function idStrip(c, d){
   const h = c.who.hue || 0.5, born = S.year - (c.who.age || 40);
-  const photo = photoHTML(idWho(c)), face = c.phys && c.who.look ? photoHTML(c.who) : '';
+  const photo = photoHTML(idWho(c)), face = c.phys && c.who.look ? photoHTML(shownWho(c)) : '';
   // the ID photo beside a close-up of the person at the counter, so the two can be compared by eye
   if (face) return `<div class="idstrip two"><figure>${photo}<figcaption>ID photo</figcaption></figure><figure>${face}<figcaption>At the counter</figcaption></figure><dl class="db">`
     + `<div class="f"><dt>${esc(d.t)}</dt><dd>UK ${String(c.ref).padStart(4, '0')}${String(c.id).padStart(5, '0')}</dd></div><div class="f"><dt>Born</dt><dd>${born}</dd></div>${d.rows.map(fieldHTML).join('')}</dl></div>`;
@@ -221,7 +257,7 @@ function facesKey(){ return 'bm-faces-' + (S.seed || 0); }
 function facesGet(){ try { return JSON.parse(localStorage.getItem(facesKey()) || '[]'); } catch (e) { return []; } }
 function facesAdd(c, o){
   if (c.kind !== 'onboard' || !c.who || !c.who.look) return;
-  const L = facesGet().filter(f => f.id !== c.id); L.unshift({ id: c.id, name: c.who.name, age: c.who.age, hue: c.who.hue, look: c.who.look, pick: o.st || o.l, s: o.s, m: S.month });
+  const L = facesGet().filter(f => f.id !== c.id); L.unshift({ id: c.id, name: c.who.name, age: c.who.age, hue: c.who.hue, look: shownWho(c).look, raw: c.who.look, pick: o.st || o.l, s: o.s, m: S.month });
   try { localStorage.setItem(facesKey(), JSON.stringify(L.slice(0, FACES_N))); } catch (e) {}
 }
 function facesHTML(c){
@@ -233,7 +269,12 @@ function bubble(c, lines){
   const b = $('#bubble');
   if (!c){ b.hidden = true; return; }
   b.hidden = false;
+  b.classList.remove('full');
   b.innerHTML = `<b>${esc(c.who.name)}${c.who.age ? `<span> · ${c.who.age}</span>` : ''}</b>${lines ? lines.map(l => `<p class="said">${esc(l.t)}</p>`).join('') : `<p>${esc(c.note)}</p>`}`;
+  // on a phone the bubble shows two lines; when there is more, a button opens the rest
+  requestAnimationFrame(() => { const p = [...b.querySelectorAll('p')].find(x => x.scrollHeight > x.clientHeight + 1); if (!p || b.querySelector('.bmore')) return;
+    const m = document.createElement('button'); m.type = 'button'; m.className = 'bmore'; m.textContent = 'More'; m.setAttribute('aria-expanded', 'false');
+    m.onclick = () => { const on = b.classList.toggle('full'); m.textContent = on ? 'Less' : 'More'; m.setAttribute('aria-expanded', on); }; b.appendChild(m); });
 }
 function renderCounter(instant){
   ticker();
@@ -439,10 +480,10 @@ function rulesHTML(){
 }
 // what a rebrand would do to the bank: the cash it needs and the capital ratio after paying for it
 function rebrandCostHTML(){
-  const now = capRatio(), after = rebrandAfter();
-  if (S.cash < REBRAND_COST) return `<b class="bad">Not enough cash.</b> A rebrand needs ${fmt(REBRAND_COST)}; the bank has ${fmt(S.cash)}.`;
-  return `Capital ratio now <b>${pc(now)}</b>, after the rebrand <b class="${after < MIN_CAP ? 'bad' : ''}">${pc(after)}</b>.`
-    + (after < FAIL_CAP ? ` <b class="bad">That is below ${pc(FAIL_CAP, 0)}: the regulator would close the bank.</b>` : after < MIN_CAP ? ` <b class="bad">That is below the regulator's ${pc(MIN_CAP)} minimum.</b>` : '');
+  const now = capRatio(), after = rebrandAfter(), short = rebrandShort();
+  if (S.cash < REBRAND_COST) return `<b>Not yet possible.</b> A rebrand needs ${fmt(REBRAND_COST)} in cash; the bank has ${fmt(S.cash)}.`;
+  if (short > 0) return `<b>Not yet possible.</b> Paying for it would take the capital ratio from ${pc(now)} to ${pc(after)}, below the regulator's ${pc(MIN_CAP)} minimum. The bank needs about ${fmt(short)} more capital first.`;
+  return `Capital ratio now <b>${pc(now)}</b>, after the rebrand <b>${pc(after)}</b>, above the regulator's ${pc(MIN_CAP)} minimum.`;
 }
 function branchPanel(msg){
   const mo = upMonthly();
@@ -453,21 +494,21 @@ function branchPanel(msg){
     ${rulesHTML()}
     <h3>Rebrand the bank</h3><p style="color:var(--muted);font-size:calc(14px*var(--ts))">${esc(bankName())}'s name and colours were chosen when the bank was founded. Changing them now is a full rebrand: new signs, cards, forms and systems, and a campaign to tell everyone. It costs ${fmt(REBRAND_COST)} in cash, booked as a cost, so it comes straight off your capital.</p>
     ${S.over ? '' : `<details class="more rebrand"><summary>Plan a rebrand</summary>${Brand.pickerHTML(S.brand, 'rb')}<p class="rbcost" id="rbCost">${rebrandCostHTML()}</p>
-      <div class="rbgo"><button type="button" class="btn neutral" id="rbGo" disabled>Rebrand for ${fmt(REBRAND_COST)}</button><button type="button" class="btn neutral" id="rbNo" hidden>Not now</button></div></details>`}
+      <div class="rbgo"><button type="button" class="btn neutral" id="rbGo" disabled>Rebrand for ${fmt(REBRAND_COST)}</button><button type="button" class="btn neutral" id="rbNo" hidden>Not now</button></div><p class="rbask" id="rbAsk" role="status"></p></details>`}
     <table class="ledger"><tr><td>Monthly cost of upgrades</td><td>${mo >= 0 ? fmt(mo) : '−' + fmt(-mo)}</td></tr><tr><td>Counters open</td><td>${owned('cashier') ? 2 : 1}</td></tr></table>
     ${bankFoot()}`);
   $('#ovGo').onclick = closeOverlay; bankWire(); tabSel('bank');
   // the brand: the hall previews it as you choose; leaving without rebranding puts the bank's own brand back
   // A rebrand is a £3m decision: the hall previews the new look, the button asks twice, and the cost to capital is shown first.
-  const rbGo = $('#rbGo'), rbNo = $('#rbNo'), cur = Brand.full(S.brand), afford = S.cash >= REBRAND_COST; let armed = false;
-  const disarm = () => { armed = false; if (!rbGo) return; rbGo.textContent = `Rebrand for ${fmt(REBRAND_COST)}`; rbGo.classList.remove('danger'); rbNo.hidden = true; };
+  const rbGo = $('#rbGo'), rbNo = $('#rbNo'), cur = Brand.full(S.brand), afford = S.cash >= REBRAND_COST && rebrandShort() === 0; let armed = false;
+  const disarm = () => { armed = false; if (!rbGo) return; rbGo.textContent = `Rebrand for ${fmt(REBRAND_COST)}`; rbGo.classList.remove('danger'); rbNo.hidden = true; const a = $('#rbAsk'); if (a) a.textContent = ''; };
   const rb = rbGo && Brand.wire(S.brand, (nb, ok) => { Brand.show(nb || S.brand); disarm(); rbGo.disabled = !afford || !ok || !nb || (nb.name === cur.name && nb.scheme === cur.scheme); }, 'rb');
   const dt = $('#ov details.rebrand'); if (dt) dt.ontoggle = () => { if (!dt.open){ Brand.show(S.brand); disarm(); } };
   const sg = $('#ov .seg'); if (sg) sg.addEventListener('click', () => Brand.show(S.brand), true);      // another tab: the preview goes
   if (rbNo) rbNo.onclick = () => { disarm(); rbGo.focus(); };
   if (rbGo) rbGo.onclick = () => {
     const nb = rb.value(); if (!nb) return;
-    if (!armed){ armed = true; rbGo.textContent = `Yes, spend ${fmt(REBRAND_COST)} on the rebrand`; rbGo.classList.add('danger'); rbNo.hidden = false; return; }
+    if (!armed){ armed = true; rbGo.textContent = `Yes, spend ${fmt(REBRAND_COST)} on the rebrand`; rbGo.classList.add('danger'); rbNo.hidden = false; $('#rbAsk').textContent = `Are you sure? Press again to spend ${fmt(REBRAND_COST)} on the rebrand, or choose Not now.`; return; }
     try { dispatch({ type:'rebrand', brand: nb }); } catch (err) { branchPanel(esc(err.message)); return; }
     save(); Brand.show(S.brand); Scene.boards(); Snd.play('stamp'); Snd.play('coin', 200); hud(true);
     branchPanel(`The sign now reads ${esc(bankName())}, in ${esc(Brand.look(S.brand.scheme).label.toLowerCase())}. The rebrand cost ${fmt(REBRAND_COST)}.`);

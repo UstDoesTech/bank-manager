@@ -704,6 +704,9 @@ const bankName = () => (S && S.brand && S.brand.name) || BANK_DEFAULT;
 // forms, systems and a marketing campaign, paid in cash and booked as a cost, so it comes straight off capital.
 const REBRAND_COST = 3000;                       // £3m (money is in £k)
 const rebrandAfter = () => (capital() - REBRAND_COST) / rwa();          // the capital ratio once it is paid
+// a rebrand is only allowed while the bank can pay for it and stay above the regulator's minimum; this is how much more
+// capital (in £k) that would take, or 0 when it can
+const rebrandShort = () => Math.max(0, Math.ceil(MIN_CAP * rwa() + REBRAND_COST - capital()));
 function rebrand(b){
   const nb = cleanBrand(b), given = b && typeof b.name === 'string' ? b.name.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
   if (!nb || nb.name !== given || nb.scheme !== b.scheme) throw new Error('not a valid name or colour scheme');      // a rebrand takes the name as typed, or nothing
@@ -711,6 +714,7 @@ function rebrand(b){
   if (nb.name === was.name && nb.scheme === was.scheme) throw new Error('that is the brand the bank already has');
   if (S.over) throw new Error('the game is over');
   if (S.cash < REBRAND_COST) throw new Error('not enough cash for a rebrand');
+  if (rebrandShort() > 0) throw new Error("a rebrand would take capital below the regulator's minimum");
   begin();
   money('costs', -REBRAND_COST, 'Rebrand');
   S.brand = nb; S.stats.rebrands = (S.stats.rebrands || 0) + 1;
