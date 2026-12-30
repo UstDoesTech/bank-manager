@@ -31,6 +31,7 @@ const Remote = (() => {
     const c = { type: cmd.type }; if (cmd.type === 'resolve'){ c.id = cmd.id; c.k = cmd.k; } if (cmd.type === 'buy') c.key = cmd.key;
     if (cmd.type === 'setPolicy'){ c.area = cmd.area; if (cmd.release) c.release = true; else c.values = cmd.values; }
     if (cmd.type === 'setRules') c.rules = cmd.rules;
+    if (cmd.type === 'rebrand') c.brand = cmd.brand;
     if (cmd.type === 'stress'){ if (cmd.overrides) c.overrides = cmd.overrides; if (cmd.scenario && cmd.scenario !== 'recession') c.scenario = cmd.scenario; }
     rec.pending.push(c); store(); flush();
   }
@@ -90,16 +91,17 @@ async function startGame(opts = {}){
   if (!opts.tutorial && !opts.scenario && !opts.challenge && opts.households === undefined) opts = Object.assign({}, opts, { households: true, meetings: true, rivals: true, weeks: opts.weeks !== false, accounts: true, depth: true });
   if (opts.weeks === false) delete opts.weeks;
   if (opts.characters === undefined) opts = Object.assign({}, opts, { characters: true });
+  const brand = Brand.pending(); if (brand) opts = Object.assign({}, opts, { brand });      // the name and colours chosen on the title screen
   clearSave(); Remote.drop(); acknowledgeCookie();
   let seed = null;
   await Remote.guest();
   if (opts.challenge){                     // this week's seed and options: the same for everyone, online or not
-    const week = isoWeek(Date.now()); opts = Object.assign({}, CHALLENGE_OPTS, { challenge: week }); seed = challengeSeed(week);
+    const week = isoWeek(Date.now()); opts = Object.assign({}, CHALLENGE_OPTS, { challenge: week }, brand ? { brand } : {}); seed = challengeSeed(week);
   }
   if (Remote.ready()){ await literacyCheck('before'); const g = await Remote.create(S_CHALLENGE(opts)); if (g){ seed = g.seed; if (g.challenge) opts.challenge = g.challenge; } }      // the server's week, should the clocks disagree at midnight on Sunday
   dispatch({ type:'newGame', seed, opts }); save(); play();
 }
-const S_CHALLENGE = o => o.challenge ? { challenge: true } : o;      // the server picks the week and seed itself
+const S_CHALLENGE = o => o.challenge ? Object.assign({ challenge: true }, o.brand ? { brand: o.brand } : {}) : o;      // the server picks the week and seed itself
 
 /* ---------- The weekly challenge ---------- */
 async function challengeScreen(){
@@ -202,6 +204,7 @@ function titleScreen(){
   let best = null; try { best = JSON.parse(localStorage.getItem('ch-best') || 'null'); } catch (e) {}
   let level = 'standard'; try { const v = localStorage.getItem('bm-level'); if (DIFFICULTY[v]) level = v; } catch (e) {}
   let pace = 'weekly'; try { if (localStorage.getItem('bm-pace') === 'monthly') pace = 'monthly'; } catch (e) {}
+  const pend = Brand.pending(); Brand.show(pend);
   const PACE = { weekly: ['Weekly', 'Four weeks to a month and about three times as many customers, most of them everyday visits. The month still closes once.'], monthly: ['Monthly', 'The original pace: one batch of customers and messages, then close the month.'] };
   overlay(`<p class="title-xl">Bank<br>Manager</p>
     <p>Run a small high-street bank. Serve customers, answer your inbox, and make money without failing your customers or the regulator.</p>
@@ -212,6 +215,7 @@ function titleScreen(){
     <div class="lvl pace"><span id="paceLabel" class="eyebrow">Turns</span>
       <div class="seg" role="group" aria-labelledby="paceLabel">${Object.entries(PACE).map(([k, d]) => `<button type="button" data-pace="${k}" aria-pressed="${k === pace}">${d[0]}</button>`).join('')}</div>
       <p class="dim" id="paceNote" role="status">${esc(PACE[pace][1])}</p></div>
+    <details class="more brandmore"${pend ? ' open' : ''}><summary>Your bank: ${esc(pend ? pend.name : BANK_DEFAULT)}${pend && pend.scheme !== 'heritage' ? ' · ' + esc(Brand.look(pend.scheme).label) : ''}</summary>${Brand.pickerHTML(pend)}<p class="dim" style="margin:6px 0 0">Choose now: it's free while you found the bank. Changing it later is a full rebrand, and that costs ${fmt(REBRAND_COST)}.</p></details>
     <div class="rowbtn">
       ${resumable ? `<button type="button" class="btn primary" id="ovGo">${saved.scenario ? esc(SCENARIOS[saved.scenario].name) + ' · ' : ''}${saved.over ? `Year-end ${saved.year}` : `Continue · ${MONTHS[saved.month]} ${saved.year}`}</button>` : ''}
       <button type="button" class="btn ${resumable ? 'neutral' : 'primary'}" id="${best ? 'ovNew' : 'ovTrain'}">${best ? 'New career' : 'Start with a training day'}</button>
@@ -223,6 +227,7 @@ function titleScreen(){
     </div>
     ${resumable ? '<p style="color:var(--muted);font-size:calc(12.5px*var(--ts));margin:0">Starting something new replaces your saved game.</p>' : ''}
 `);
+  const bp = Brand.wire(pend, (nb, ok) => { if (!ok) return; Brand.remember(nb && (nb.name !== BANK_DEFAULT || nb.scheme !== 'heritage') ? nb : null); Brand.show(nb || Brand.pending()); const sm = $('#ov .brandmore summary'); const b = Brand.full(Brand.pending()); if (sm) sm.textContent = `Your bank: ${b.name}${b.scheme !== 'heritage' ? ' · ' + Brand.look(b.scheme).label : ''}`; });
   const g = $('#ovGo'); if (g) g.onclick = () => { S = saved; save(); play(); };
   $('#ovTrain').onclick = () => startGame({ tutorial:true });
   $('#ovNew').onclick = () => startGame(Object.assign(level === 'standard' ? {} : { difficulty: level }, pace === 'monthly' ? { weeks: false } : {}));

@@ -966,4 +966,29 @@ for (const pol of ALL()) for (const seed of [3, 17]){
   { const s1 = E.challengeSeed('2026-W48'); assert(s1 === E.challengeSeed('2026-W48') && s1 !== E.challengeSeed('2026-W49') && s1 >= 1 && s1 < 0x7fffffff); n++; }
   { const G = loadEngine(src); G.dispatch({ type: 'newGame', seed: E.challengeSeed('2026-W48'), opts: Object.assign({}, E.CHALLENGE_OPTS, { challenge: '2026-W48' }) }); assert.strictEqual(G.S.challenge, '2026-W48'); assert(G.S.depth && G.S.weeks && G.S.acc); n++; }
 }
+// The bank's own name and colours: cleaned, kept with the game, used in the letters and the paper, changed by a command that replays
+{ const E = loadEngine(src);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(E.cleanBrand({ name: '  Fenwick   & Daughters ', scheme: 'navy' }))), { name: 'Fenwick & Daughters', scheme: 'navy' });
+  assert.strictEqual(E.cleanBrand({ name: 'x', scheme: 'heritage' }), null);                                            // too short, nothing else chosen
+  assert.strictEqual(E.cleanBrand({ name: 'Clearwater Bank', scheme: 'royal' }).name, 'Counting House');              // a rival's name is taken
+  assert.strictEqual(E.cleanBrand({ name: '<script>', scheme: 'nope' }), null);
+  assert.strictEqual(E.cleanBrand({ name: 'Banque Élise', scheme: 'nope' }).scheme, 'heritage');                       // any alphabet; unknown schemes fall back
+  assert.strictEqual(E.cleanBrand({ name: 'A'.repeat(29), scheme: 'teal' }).name, 'Counting House'); n++;
+  E.dispatch({ type: 'newGame', seed: 8, opts: { brand: { name: 'Fenwick & Daughters', scheme: 'claret' } } });
+  assert.strictEqual(E.S.brand.name, 'Fenwick & Daughters'); assert.strictEqual(E.S.inbox[0].subject, 'Welcome to Fenwick & Daughters'); n++;
+  // a rebrand mid-game is a £3m deal, locked while paying for it would breach the regulator's minimum
+  assert(E.rebrandShort() > 0); assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } }), /minimum/); assert.strictEqual(E.bankName(), 'Fenwick & Daughters'); n++;
+  E.S.cash += 40000; delete E.S.ledger; E.openLedger('test: a bank that has grown');          // a bank that has grown a great deal (a shortcut, so the ledger is opened again)
+  assert.strictEqual(E.rebrandShort(), 0);
+  const cash0 = E.S.cash, after = E.rebrandAfter();
+  E.dispatch({ type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } });
+  assert.strictEqual(E.bankName(), 'Northern Thrift'); assert(E.S.news.some(x => x.head === 'Fenwick & Daughters becomes Northern Thrift in £3m rebrand')); n++;
+  assert.strictEqual(E.S.cash, cash0 - E.REBRAND_COST); assert(Math.abs(E.capRatio() - after) < 1e-9); n++;
+  assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: '!', scheme: 'heritage' } })); n++;
+  assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: 'Northern Thrift', scheme: 'teal' } }));                 // already the brand
+  E.S.cash = E.REBRAND_COST - 1; assert.throws(() => E.dispatch({ type: 'rebrand', brand: { name: 'Harbour Mutual', scheme: 'navy' } })); assert.strictEqual(E.bankName(), 'Northern Thrift'); n++;
+  // a game played under a brand differs from the same seed unbranded only in the brand and the words
+  const a = play(loadEngine(src), 21, 'mixed', 2), b = play(loadEngine(src), 21, 'mixed', 2, { brand: { name: 'Northern Thrift', scheme: 'plum' } });
+  assert.strictEqual(hashState(b.S, IGNORE.concat(['brand', 'news'])), hashState(a.S, IGNORE.concat(['brand', 'news']))); n++;
+  const E2 = loadEngine(src); for (const cmd of b.cmds) E2.dispatch(cmd); assert.strictEqual(hashState(E2.S, []), hashState(b.S, [])); n++; }
 console.log('ok', n, 'checks');

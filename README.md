@@ -10,6 +10,8 @@ server records games to Postgres as a working banking system. The design is in
 | --- | --- |
 | `engine/engine.js` | The game engine: no DOM, deterministic, double-entry ledger. The single source of truth. |
 | `Bank Manager.html`, `web/` | The playable page: a small HTML shell, one stylesheet and the page scripts (`scene.js` the 3D hall, `ui.js` and `screens.js` the screens, `online.js` the optional server link). It loads `engine/engine.js` directly, so there is nothing to build. To play offline, keep the `web/` and `engine/` folders next to the HTML file. |
+| `blender/`, `web/models.js` | The 3D hall and its furniture, modelled in Blender by script. `npm run models` builds them and packs them into `web/models.js`. |
+| `web/toons.js` | The people: 2D cartoon cut-outs drawn with canvas paths, standing in the 3D hall. |
 | `server/` | Fastify game server: accounts, the command API, the replay checker. |
 | `db/migrations/` | Postgres schema, applied automatically on server start. |
 | `tools/`, `test/` | Headless bots and harness, golden snapshots, server and browser tests. |
@@ -55,6 +57,100 @@ npm run visual           # screenshots of every screen compared with the approve
 npm run visual:update    # approve what the page looks like now (review the images before committing them)
 ```
 
+
+## People
+
+The customers and staff are papercraft cut-outs in the 3D hall (`web/toons.js`): chunky figures with big round heads,
+oval eyes, a white die-cut border round every piece and a faint paper grain, which flip like a page when they turn round
+or change direction. Each person's look comes from `appearance()` in the
+engine (skin, hair colour and style, beard, hat or headscarf, glasses, outfit and colours, skirt, build, height, a stick or a
+bag) and is drawn once, with canvas paths, into one small texture: a head for each expression (neutral, smile, frown,
+worried, blinking), front, back and side views of the head and body, an arm, a leg, and any long hair, skirt, bag or stick.
+The person is a single mesh of a dozen quads that turns to the camera every frame and shows the front, back or side,
+mirrored for someone seen from behind or walking left. The game animates the same joints it always has (hips, knees,
+shoulders, elbows, head), and the cut-out reads them to swing its legs and arms and turn or nod its head; a soft blob on
+the floor is the shadow. The ID photos on documents, in the inbox and on customer cards are drawn from the same parts.
+
+### Reading the hall
+
+The people show what the papers say, so a glance at the hall tells you as much as the text:
+
+- **Body language.** Each customer stands by their manner: a brisk one checks their watch, an anxious one wrings their
+  hands and glances at the door, a proud one stands hands on hips, a wary one folds their arms, a flustered one
+  rummages. A payment customer shows the cashier's note: on the phone, looking over their shoulder, fidgeting and
+  sweating, relaxed, or holding the invoice. Other customers are sometimes on the phone while they queue too, so a
+  phone alone proves nothing.
+- **Faces.** The ID strip shows the photo on the document beside a close-up of the person at the counter. On an account
+  application, "Faces from earlier applications" lists the applicants you decided this game with your decision (kept on
+  this device), so a face that comes back can be spotted by eye.
+- **Reactions.** Approved customers smile and bounce out; declined ones huff or slump; asked for documents, they rummage
+  and a payslip slides over the counter; a caught impostor bolts for the door; someone who runs out of patience storms
+  out. After the month's accounts, people you dealt with come back to thank you or to say they are struggling.
+- **How the bank is doing.** Queuing customers think about the wait (a face in a thought bubble, happy to cross); a few
+  extra customers stand about, more of them and happier when trust is high, grumbling when it is low; an inspector with
+  a clipboard walks the floor when the regulator is worried; a board member does the same when the board is losing
+  faith. The loan town is a pop-up book: new loans unfold, loans in arrears lean, defaults fold flat. Customers carry
+  umbrellas in the rain, wear sunglasses on clear summer days and Christmas jumpers in December.
+- **Less reading.** The customer's words sit in a speech bubble beside their head; the trainer's note has the trainer's
+  face and marks the fields it talks about; worried advisers speak up in the meeting room, and the name plates show a
+  tick, an exclamation mark or a cross as well as a colour. Tap anyone in the hall to see who they are.
+- **Comfort.** "Less motion" (or the device's reduced-motion setting) makes flips, bobbing and pop-ups instant. The hall
+  has a light papercraft finish (card grain, a vignette and a slight tilt-shift blur), which can be turned off under
+  "Text size, theme and volume" and is dropped on slow devices.
+- **Without the pictures.** Every photo has a description built from the same appearance data the picture is drawn
+  from (skin tone on a neutral scale, hair, beard, glasses, headwear), so an ID photo can be compared with the face at the
+  counter by ear. The customer's words and the result of each decision are announced, pop-ups keep keyboard focus
+  inside them, and the tap-to-see-who card has no time limit.
+- **Phones.** The window view steps back and looks over the counter on a short, wide screen, so the customer and the
+  queue's body language stay in view; the customer's words show two lines with a More button.
+- **Returning faces.** A face seen at an earlier application comes back a little changed (glasses on or off, or a new
+  hairstyle), as a person would, so spotting it stays a judgement.
+
+### Your bank's name and colours
+
+The player names the bank and picks one of seven colour schemes (heritage green, navy and silver, claret and gold,
+teal and copper, plum and rose gold, graphite and coral, royal blue and orange) on the title screen, free, as the bank is
+founded. Changing them later is a full rebrand, a £3m deal (`REBRAND_COST`): under Bank > Branch, "Plan a rebrand" previews
+the new look and shows the capital ratio before and after paying for it. It is locked while paying would take capital
+below the regulator's minimum (the engine refuses it too, and says how much more capital it would take), and it asks twice. It is paid in cash, booked as a cost, and makes the local paper. The engine keeps the name and
+scheme with the game (`S.brand`, set by `opts.brand` at the start or the `rebrand` command, both checked by
+`cleanBrand`), and every letter and headline uses the name. A scheme repaints the hall's
+walls, pillars, trim, ropes and marble, the sign over the door, the staff's uniforms, the meeting room and the page's
+accent colours; schemes are fixed sets rather than free colours so text keeps its contrast in both themes. Names are
+private to the player's own game: the weekly leaderboard stays anonymous.
+
+### A demo video of a release
+
+`tools/demo/make.sh` plays the game on a phone-sized screen and films it into a captioned portrait MP4
+(`demo-out/bank-manager-new-release-demo.mp4`). The page runs on a stepped clock with a fixed seed, so the film is smooth
+however slowly the machine draws and the same game plays every time; the playthrough is in `tools/demo/film.js`, the
+captions in `tools/demo/art.js`.
+
+## 3D models
+
+The hall, the front of the hall, the wealth lounge, the upgrade furniture, the boardroom, the coins, the gilts and the loan
+town are modelled in Blender, by Python scripts, so the models are reviewed and changed like any other code. (The people are
+2D cartoons; see below.)
+
+| File | What it makes |
+| --- | --- |
+| `blender/hall.py` | The rooms and furniture, one mesh per material per area, with ambient occlusion baked into a second texture set. Live parts are separate, named nodes: the boards, posters, windows and screens the game draws on, the vault door and wheel, the clock hands. |
+| `blender/parts.py` | The coins, gilts and loan-town pieces, as a library of `P_*` nodes. |
+| `blender/textures.py`, `blender/lib.py` | Tileable textures (marble floor, plaster, wood, felt, the rug) and the modelling helpers. Everything is modelled in three.js units (metres, Y up) so the numbers match `scene.js`. |
+| `tools/models.mjs` | Runs both scripts with Blender as a Python module, compresses the two glTF files (meshopt, quantised) and writes them base64-encoded into `web/models.js`, so the page still runs from a file with no server. |
+
+```
+pip install bpy==5.3.1            # Blender 5.3 as a Python module (Python 3.13)
+BLENDER_PY=python npm run models  # about 7 minutes on two cores, most of it baking the occlusion; AO_SIZE=1024 for a quick look
+npm run models -- --pack          # repack blender/out/*.glb without running Blender
+```
+
+The `models` workflow does the same on GitHub whenever `blender/` changes and commits `web/models.js` back to the branch.
+The page parses the models a moment after it opens; until then (or if WebGL or WebAssembly is missing) the hall and the
+simple shapes that `scene.js` draws for itself stand in, so the game never waits for them. The hall reflects a small
+pre-filtered stand-in of itself, so brass and marble pick up soft light. If the first few seconds of drawing are slow, the
+scene drops to one pixel per CSS pixel and switches shadows off. `web/gltf-loader.js` and `web/meshopt-decoder.js`
+are three.js r128's own loader and decoder, kept beside the page so the models need no extra CDN.
 
 ## How a game is recorded
 

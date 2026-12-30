@@ -1,12 +1,15 @@
 /* Layout: management sim. HUD + tabs on top. Counter = view through the teller window over a desk of documents and a stamp tray. Inbox = message list + message pane. */
 :root{
-  --hall:#0c211d; --hall-2:#12302a; --hall-3:#1b3f37; --line:#2a5047;
-  --brass:#d9ab4f; --brass-dim:#9d7b36;
+  /* the bank's colour scheme (html[data-scheme], from web/brand.js); heritage green is the default */
+  --sch-hall:#0c211d; --sch-hall-2:#12302a; --sch-hall-3:#1b3f37; --sch-line:#2a5047; --sch-brass:#d9ab4f; --sch-brass-dim:#9d7b36; --sch-muted:#94aea5;
+  --sch-brass-lt:#7a5809; --sch-brass-dim-lt:#a68230;
+  --hall:var(--sch-hall); --hall-2:var(--sch-hall-2); --hall-3:var(--sch-hall-3); --line:var(--sch-line);
+  --brass:var(--sch-brass); --brass-dim:var(--sch-brass-dim);
   --paper:#e8efe9; --paper-rule:#cfdcd2; --ink:#17231e; --ink-soft:#506259;
   --wood-1:#4b3324; --wood-2:#36241a; --wood-3:#24170f;
   --sticky:#f3df74; --idcard-1:#c4d3e3; --idcard-2:#e3eaf2;
   --go:#2c8a5a; --go-ink:#1f6e46; --no:#c4453a; --alt:#3b62a8;
-  --text:#e6eee8; --muted:#94aea5;
+  --text:#e6eee8; --muted:var(--sch-muted);
   --good:#71d49c; --bad:#ff8c80; --warn:#f0c062;
   --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -136,6 +139,8 @@ button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .doc.id .db{grid-template-columns:70px minmax(0,1fr)}
 .doc.id .idf{display:grid;gap:5px;min-width:0}
 .photo{width:70px;height:84px;border-radius:6px;position:relative;overflow:hidden;grid-row:span 3}
+.photo-3d{background:#a9bccd}
+.photo-3d img{display:block;width:100%;height:100%;object-fit:cover}
 .photo i{position:absolute;left:50%;top:16px;width:32px;height:36px;margin-left:-16px;border-radius:50%}
 .photo b{position:absolute;left:8px;right:8px;bottom:-12px;height:40px;border-radius:50% 50% 0 0}
 .photo u{position:absolute;left:50%;top:12px;width:34px;height:18px;margin-left:-17px;border-radius:18px 18px 4px 4px}
@@ -363,6 +368,8 @@ details.more > *:not(summary){margin-top:10px}
   .panel{border-radius:16px;border-bottom:1px solid var(--line);max-height:90%}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* the game's own 'Less motion' setting does the same as the device's */
+html[data-motion="less"] *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 .panel .dim{color:var(--muted);font-size:calc(12.5px*var(--ts));margin:0}
 .lq{border:0;border-top:1px solid var(--line);padding:10px 0 0;margin:0;display:grid;gap:6px}.lq legend{padding:0;font-size:calc(14px*var(--ts));color:var(--text)}
 .hbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}.hbar .out{background:var(--brass)}.hbar .kept{background:var(--good)}
@@ -443,17 +450,17 @@ progress::-moz-progress-bar{background:var(--brass);border-radius:4px}
 /* light theme: the chrome goes light; the 3D hall, the counter desk and what sits on it keep their dark look */
 html[data-theme="light"]{
   --hall:#f0f4f1; --hall-2:#e4ebe6; --hall-3:#d3dfd7; --line:#b3c4b9;
-  --brass:#7a5809; --brass-dim:#a68230;
+  --brass:var(--sch-brass-lt); --brass-dim:var(--sch-brass-dim-lt);
   --text:#14201b; --muted:#465a50;
   --good:#1b7443; --bad:#b0342a; --warn:#7f5409;
   color-scheme:light;
 }
 html[data-theme="light"] #stage,html[data-theme="light"] #desk{
-  --hall:#0c211d; --hall-2:#12302a; --hall-3:#1b3f37; --line:#2a5047; --brass:#d9ab4f; --brass-dim:#9d7b36;
-  --text:#e6eee8; --muted:#94aea5; --good:#71d49c; --bad:#ff8c80; --warn:#f0c062; color:var(--text);
+  --hall:var(--sch-hall); --hall-2:var(--sch-hall-2); --hall-3:var(--sch-hall-3); --line:var(--sch-line); --brass:var(--sch-brass); --brass-dim:var(--sch-brass-dim);
+  --text:#e6eee8; --muted:var(--sch-muted); --good:#71d49c; --bad:#ff8c80; --warn:#f0c062; color:var(--text);
 }
-html[data-theme="light"] .cont,html[data-theme="light"] .btn.primary,html[data-theme="light"] #cookieNote button{background:#d9ab4f;color:#1c1606}
-html[data-theme="light"] #stage .cont,html[data-theme="light"] #desk .btn.primary{background:#d9ab4f}
+html[data-theme="light"] .cont,html[data-theme="light"] .btn.primary,html[data-theme="light"] #cookieNote button{background:var(--sch-brass);color:#1c1606}
+html[data-theme="light"] #stage .cont,html[data-theme="light"] #desk .btn.primary{background:var(--sch-brass)}
 html[data-theme="light"] .gauge,html[data-theme="light"] .amb,html[data-theme="light"] .stat{background:rgba(255,255,255,.6)}
 html[data-theme="light"] .btn.no{color:#a3281e}
 html[data-theme="light"] .btn.alt{border-color:#3b62a8;color:#274c8a}
@@ -518,3 +525,120 @@ input[type="range"]{width:100%;accent-color:var(--brass)}
 .photo em.goatee{top:44px;width:10px;height:10px;margin-left:-5px}
 .photo .gl{position:absolute;left:50%;top:28px;width:26px;height:7px;margin-left:-13px;border:2px solid #1c1714;border-radius:4px;box-sizing:border-box}
 .photo i.hj{z-index:1;width:26px;height:30px;margin-left:-13px;top:20px}
+
+/* ---------- the hall as a papercraft diorama: card grain, a vignette and a tilt-shift blur at the top and bottom ---------- */
+#dio{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 48%,transparent 58%,rgba(24,14,6,.34) 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E")}
+#dio .ts{position:absolute;left:0;right:0;height:20%;-webkit-backdrop-filter:blur(1.4px);backdrop-filter:blur(1.4px)}
+#dio .t{top:0;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
+#dio .b{bottom:0;-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000)}
+#app[data-booth="1"] #dio .ts,#stage.lowfx #dio .ts{display:none}
+#app[data-booth="1"] #dio{background:radial-gradient(ellipse 80% 75% at 50% 45%,transparent 62%,rgba(24,14,6,.26) 100%)}
+
+/* the customer's words, beside their head when there is room (Scene.js places it) */
+#bubble.at{border-radius:14px;max-width:min(40%,320px);animation:none;border:2px solid #2b211c;box-shadow:3px 4px 0 rgba(20,12,6,.35)}
+#bubble.at::before{content:"";position:absolute;left:-12px;top:16px;border:7px solid transparent;border-right:9px solid #2b211c;border-left:0}
+#bubble.at::after{content:"";position:absolute;left:-8px;top:18px;border:5px solid transparent;border-right:7px solid var(--paper);border-left:0}
+
+/* who someone is, when you tap them in the hall */
+#whois{position:absolute;z-index:6;width:220px;background:var(--paper);color:var(--ink);border:2px solid #2b211c;border-radius:10px;padding:7px 10px 8px;box-shadow:3px 4px 0 rgba(20,12,6,.35);font-size:calc(13px*var(--ts));line-height:1.35;animation:fade .2s}
+#whois b{display:block;font-size:calc(13.5px*var(--ts))}
+#whois span{display:block;color:var(--ink-soft);font-size:calc(12px*var(--ts))}
+#whois p{margin:4px 0 0}
+#mainDoc.flash{animation:docflash .9s}
+@keyframes docflash{30%{box-shadow:0 0 0 4px var(--brass)}}
+
+/* the ID photo beside a close-up of the face at the counter */
+.idstrip.two{grid-template-columns:70px 70px minmax(0,1fr)}
+.idstrip figure{margin:0;display:grid;gap:3px;justify-items:center}
+.idstrip figcaption{font-size:calc(10px*var(--ts));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);text-align:center;line-height:1.1}
+@media (max-width:420px){.idstrip.two{grid-template-columns:60px 60px minmax(0,1fr);gap:8px}.idstrip.two .photo{width:60px;height:72px}}
+
+/* the trainer: a face beside the note, and a paper arrow on the fields the note is about */
+.nline.coach{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start}
+.nline.coach .trainer{grid-row:span 2;width:44px;height:52px;object-fit:cover;border-radius:6px;background:#a9bccd;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);rotate:-3deg}
+.f.hl{background:rgba(243,214,90,.32);border-radius:5px;box-shadow:0 0 0 2px rgba(201,162,39,.55)}
+.f.hl dt{position:relative}
+.f.hl .arrow{display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:-1px;background:#c9a227;clip-path:polygon(0 30%,55% 30%,55% 0,100% 50%,55% 100%,55% 70%,0 70%)}
+
+/* the stamp: inkier, with a little texture */
+.mark{text-shadow:0 0 1px currentColor;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.55' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 2.1'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.55' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 2.1'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.88}
+
+/* asking for documents: a payslip slides across the counter */
+.slip{position:absolute;right:14px;top:18%;width:120px;height:86px;background:#fbf8f1;border:1px solid #c9c2b0;border-radius:3px;box-shadow:2px 3px 6px rgba(0,0,0,.25);padding:7px 9px;display:grid;align-content:start;gap:6px;rotate:4deg;animation:slip 2.6s ease both;pointer-events:none}
+.slip b{font-size:calc(11px*var(--ts));letter-spacing:.06em;text-transform:uppercase;color:#3b62a8}
+.slip i{display:block;height:4px;background:#c9c2b0;border-radius:2px}
+.slip i:nth-child(3){width:70%}
+@keyframes slip{0%{transform:translate(140%,-30%) rotate(18deg);opacity:0}25%,80%{transform:none;opacity:1}100%{transform:translate(0,-10px);opacity:0}}
+
+/* faces from earlier account applications */
+.faces{margin-top:4px;border-top:1px dashed var(--line-paper,#c9c2b0);padding-top:6px}
+.faces summary{cursor:pointer;font-size:calc(12.5px*var(--ts));font-weight:700;color:var(--ink-soft)}
+.faces .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-top:8px}
+.faces figure{margin:0;display:grid;justify-items:center;gap:3px;text-align:center}
+.faces figcaption{font-size:calc(11px*var(--ts));line-height:1.2}
+.faces figcaption b{display:block;font-weight:700}
+.faces figcaption span{font-weight:700;letter-spacing:.04em}
+
+/* ---------- the bank's colour schemes (web/brand.js): hall colours and the accent, with a darker accent for the light theme ---------- */
+html[data-scheme="navy"]{--sch-hall:#0c1626;--sch-hall-2:#13213a;--sch-hall-3:#1c2e4d;--sch-line:#2b4166;--sch-brass:#c7d0da;--sch-brass-dim:#7f8c9b;--sch-muted:#9aaac2;--sch-brass-lt:#3f4f62;--sch-brass-dim-lt:#6f7f92}
+html[data-scheme="claret"]{--sch-hall:#1f0c12;--sch-hall-2:#2e121b;--sch-hall-3:#431b28;--sch-line:#5e2a3a;--sch-brass:#e0b84a;--sch-brass-dim:#9c7c2c;--sch-muted:#c2a0a8;--sch-brass-lt:#74520a;--sch-brass-dim-lt:#9e7a2c}
+html[data-scheme="teal"]{--sch-hall:#0a2226;--sch-hall-2:#103138;--sch-hall-3:#17444c;--sch-line:#245f69;--sch-brass:#e09a6a;--sch-brass-dim:#9c6440;--sch-muted:#93b4b8;--sch-brass-lt:#8a4a22;--sch-brass-dim-lt:#a8693f}
+html[data-scheme="plum"]{--sch-hall:#1a0f22;--sch-hall-2:#271733;--sch-hall-3:#382148;--sch-line:#4f3263;--sch-brass:#e8b4a0;--sch-brass-dim:#a07464;--sch-muted:#b4a2c2;--sch-brass-lt:#8f4a3a;--sch-brass-dim-lt:#a86a5a}
+html[data-scheme="graphite"]{--sch-hall:#151719;--sch-hall-2:#1e2124;--sch-hall-3:#2a2e32;--sch-line:#3d4248;--sch-brass:#ff8a65;--sch-brass-dim:#b05a3e;--sch-muted:#a3a9ae;--sch-brass-lt:#a8432a;--sch-brass-dim-lt:#c06a50}
+html[data-scheme="royal"]{--sch-hall:#0c1534;--sch-hall-2:#122049;--sch-hall-3:#1a2d63;--sch-line:#2a4385;--sch-brass:#ffa64d;--sch-brass-dim:#b06d2a;--sch-muted:#9fb0d6;--sch-brass-lt:#9a4f0a;--sch-brass-dim-lt:#b56c2a}
+
+/* the name and colours picker */
+.brandpick{display:grid;gap:6px}
+.brandpick input{font:inherit;font-weight:700;font-size:calc(16px*var(--ts));padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--hall-2);color:var(--text);width:100%;box-sizing:border-box}
+.brandpick input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.brandpick.bad input{border-color:var(--bad)}
+.brandpick .bpmsg{margin:0;min-height:1.2em;font-size:calc(12.5px*var(--ts));color:var(--bad)}
+.brandpick .swatches{display:flex;flex-wrap:wrap;gap:8px}
+.brandpick .swatches button{width:40px;height:40px;padding:3px;border-radius:50%;border:2px solid transparent;background:none;cursor:pointer}
+.brandpick .swatches button[aria-checked="true"]{border-color:var(--text)}
+.brandpick .swatches i{display:block;width:100%;height:100%;border-radius:50%;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.brandpick .swatches b{position:absolute;right:0;bottom:0;width:50%;height:50%;border-top-left-radius:100%}
+.brandpick .bpname{margin:0;font-size:calc(13px*var(--ts));font-weight:700}
+.brandmore{margin:4px 0}
+.brandmore[open] summary{margin-bottom:8px}
+#rbGo{justify-self:start;margin-top:4px}
+@media (max-width:420px){.brandpick .swatches{gap:5px}.brandpick .swatches button{width:36px;height:36px;padding:2px}}
+
+/* a rebrand: the cost to capital, and a button that asks twice */
+.rebrand{margin:6px 0 10px}
+.rebrand[open] summary{margin-bottom:8px}
+.rbcost{margin:8px 0;font-size:calc(14px*var(--ts))}
+.rbcost .bad{color:var(--bad)}
+.rbgo{display:flex;flex-wrap:wrap;gap:8px}
+#rbGo.danger{border-color:var(--bad);color:var(--bad)}
+
+/* with less motion, the payslip simply appears on the counter instead of sliding */
+@media (prefers-reduced-motion:reduce){.slip{animation:none!important}}
+html[data-motion="less"] .slip{animation:none!important}
+/* the papercraft finish (grain, shading at the edges, the soft focus) can be turned off in Display */
+html[data-finish="off"] #dio{display:none}
+/* the customer's words on a phone: up to two lines, and More shows the rest */
+@media (max-width:520px){
+  #bubble{align-items:flex-start;cursor:pointer}
+  #bubble p{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+  #bubble.full p{-webkit-line-clamp:unset;line-clamp:none;display:block}
+  /* the counter clock tucks into the bottom-right corner, clear of the customer */
+  #clock{left:auto;right:8px;bottom:8px;grid-template-columns:52px auto;gap:6px;padding:3px 7px}
+  #clock .ck-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+/* the ID strip on a narrow screen: the two photos side by side above the fields, so long numbers keep their room */
+@media (max-width:520px){
+  .idstrip.two{grid-template-columns:auto auto minmax(0,1fr)}
+  .idstrip.two .db{grid-column:1 / -1}
+  .idstrip.two figure{justify-self:start}
+}
+
+.bmore{display:none}
+@media (max-width:520px){ #bubble .bmore{display:inline-block;flex:0 0 auto;align-self:flex-end;font:inherit;font-size:calc(11.5px*var(--ts));font-weight:800;background:none;border:0;padding:0 2px;color:var(--ink);text-decoration:underline;cursor:pointer} #bubble.full{flex-wrap:wrap} }
+.rbask{margin:6px 0 0;font-size:calc(13.5px*var(--ts));font-weight:700}
+.rbask:empty{display:none}
+#whois{padding-right:30px}
+#whois .wx{position:absolute;top:4px;right:4px;width:28px;height:28px;border:0;background:none;font:inherit;font-size:20px;line-height:1;color:var(--ink);cursor:pointer;border-radius:6px}
+/* the bubble's tail on the right when it sits to the left of the head */
+#bubble.at.left::before{left:auto;right:-12px;border-right:0;border-left:9px solid #2b211c}
+#bubble.at.left::after{left:auto;right:-8px;border-right:0;border-left:7px solid var(--paper)}

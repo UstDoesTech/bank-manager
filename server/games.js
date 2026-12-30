@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { HttpError } = require('./auth');
 
 const PENCE_PER_K = 1e5;                  // the engine counts £ thousands; the database counts pence
-const COMMANDS = new Set(['newGame', 'resolve', 'nextWeek', 'closeMonth', 'nextYear', 'buy', 'read', 'setPolicy', 'setRules', 'stress', 'resign']);
+const COMMANDS = new Set(['newGame', 'resolve', 'nextWeek', 'closeMonth', 'nextYear', 'buy', 'read', 'setPolicy', 'setRules', 'stress', 'resign', 'rebrand']);
 const RULE_MAX = { fraud: 2, limits: 2, complaints: 1 };
 
 // Converts one engine journal entry to whole pence. Rounding each line can leave the entry off by a penny or two,
@@ -63,6 +63,9 @@ function validate(state, cmd) {
     if (state.over) throw new HttpError(409, 'game_over', 'The year is over.');
     if (!state.progress.unlocked.some((a) => ['pricing', 'credit', 'treasury', 'funding', 'capital', 'operations', 'growth'].includes(a))) throw new HttpError(403, 'not_unlocked', 'The stress test comes with the Chief Executive role.');
     if (cmd.overrides != null && (typeof cmd.overrides !== 'object' || Array.isArray(cmd.overrides))) throw new HttpError(400, 'bad_command', 'Bad overrides.');
+  } else if (cmd.type === 'rebrand') {
+    const b = cmd.brand;
+    if (!b || typeof b !== 'object' || typeof b.name !== 'string' || typeof b.scheme !== 'string' || b.name.length > 60 || b.scheme.length > 20) throw new HttpError(400, 'bad_command', 'Bad name or colour scheme.');
   } else if (cmd.type === 'read') {
     if (typeof cmd.key !== 'string' || !/^[cm]\d+$/.test(cmd.key)) throw new HttpError(400, 'bad_command', 'Bad message key.');
   }
@@ -76,6 +79,7 @@ function cleanCommand(cmd) {
   if (cmd.type === 'setPolicy') { out.area = cmd.area; out.values = cmd.values; if (cmd.release) out.release = true; }
   if (cmd.type === 'setRules' && cmd.rules && typeof cmd.rules === 'object') { out.rules = {}; for (const k of Object.keys(RULE_MAX)) if (k in cmd.rules) out.rules[k] = cmd.rules[k]; }
   if (cmd.type === 'stress'){ if (cmd.overrides) out.overrides = cmd.overrides; if (cmd.scenario && cmd.scenario !== 'recession') out.scenario = cmd.scenario; }
+  if (cmd.type === 'rebrand' && cmd.brand && typeof cmd.brand === 'object') out.brand = { name: cmd.brand.name, scheme: cmd.brand.scheme };
   if (cmd.type === 'newGame') { out.seed = cmd.seed; out.opts = cmd.opts || {}; }
   return out;
 }
@@ -524,6 +528,7 @@ function register(app, { pool, host }) {
       Object.assign(opts, host.challengeOpts(), { challenge });
       seed = host.challengeSeed(challenge);
     }
+    { const brand = host.cleanBrand(body.brand); if (brand) opts.brand = brand; }   // the bank's name and colours: cosmetic, so kept in the challenge too
     const cmd = { type: 'newGame', seed, opts };
     let out;
     try { out = host.apply(null, cmd); } catch (e) { throw new HttpError(422, 'bad_game', 'Could not start that game.'); }

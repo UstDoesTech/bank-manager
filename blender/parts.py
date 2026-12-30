@@ -1,0 +1,67 @@
+"""Builds the part library: coins, gilts and the loan town. (People are built by blender/humans.py.)
+
+Each part is a node named P_<key> at the origin, where the three.js shape it replaces sat.
+"""
+import math
+import os
+import sys
+
+import bpy  # before bmesh: the bpy module sets it up
+import bmesh
+import numpy as np
+from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(__file__))
+from lib import RX, RY, T, _sharp, box, cyl, export, join, make_object, material, reset, xf
+
+
+def smoothstep(a, b, x):
+    t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+
+
+def deform(bm, fn):
+    for v in bm.verts: v.co = Vector(fn(*v.co))
+    bm.normal_update(); return _sharp(bm)
+
+
+def bevel_coin():
+    bm = cyl(0.14, 0.14, 0.05, 12)
+    es = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > 1.0]
+    bmesh.ops.bevel(bm, geom=es, offset=0.008, segments=1, affect='EDGES', profile=0.5, clamp_overlap=True)
+    return _sharp(bm, 0.9)
+
+
+def build(out_path):
+    reset()
+    mat = material('Part', 0xcccccc, 0.7)
+    P = {}
+
+    # ----- money -----
+    # 288 of these are drawn at once, so keep it light: a chamfered disc
+    P['coin'] = bevel_coin()
+    P['gilt'] = join(xf(box(0.48, 0.03, 0.32, 0.006), T(0, -0.033, 0)), xf(box(0.47, 0.03, 0.31, 0.006), T(0.004, 0.0, -0.003) @ RY(0.02)),
+                     xf(box(0.475, 0.03, 0.315, 0.006), T(-0.003, 0.033, 0.002) @ RY(-0.015)), xf(box(0.05, 0.106, 0.326, 0.004), T(0.08, 0, 0)))
+
+    # ----- loan town -----
+    P['houseWall'] = join(box(0.32, 0.24, 0.32, 0.008),
+                          xf(box(0.07, 0.11, 0.02, 0.004), T(0.0, -0.065, 0.16)),
+                          *[xf(box(0.06, 0.06, 0.016, 0.004), T(sx * 0.095, 0.03, 0.16)) for sx in (-1, 1)],
+                          *[xf(box(0.016, 0.06, 0.06, 0.004), T(sx * 0.16, 0.03, 0)) for sx in (-1, 1)])
+    roof = cyl(0.0, 0.262, 0.2, 4)
+    P['houseRoof'] = join(roof, xf(box(0.04, 0.1, 0.04, 0.004), T(0.07, 0.03, 0.07)))
+    P['shopWall'] = join(box(0.42, 0.3, 0.34, 0.008), xf(box(0.3, 0.13, 0.02, 0.006), T(0.03, -0.03, 0.17)),
+                         xf(box(0.07, 0.17, 0.02, 0.004), T(-0.16, -0.065, 0.17)), xf(box(0.44, 0.03, 0.36, 0.006), T(0, 0.16, 0)))
+    P['awning'] = deform(box(0.44, 0.04, 0.12, 0.006), lambda x, y, z: (x, y - z * 0.4, z))
+    P['carBody'] = join(box(0.34, 0.07, 0.18, 0.025, 2), xf(box(0.3, 0.04, 0.17, 0.015), T(0, 0.04, 0)))
+    wheels = [xf(cyl(0.035, 0.035, 0.03, 12, 0.006), T(sx * 0.11, -0.135, sz * 0.085) @ RX(math.pi / 2)) for sx in (-1, 1) for sz in (-1, 1)]
+    P['carCabin'] = join(deform(box(0.18, 0.08, 0.16, 0.02, 2), lambda x, y, z: (x * (1 - 0.25 * (y + 0.04) / 0.08), y, z * (1 - 0.1 * (y + 0.04) / 0.08))), *wheels)
+
+    obs = [make_object('P_' + k, bm, mat, keep_uv=bool(bm.loops.layers.uv), uv0=False) for k, bm in P.items()]
+    export(out_path, obs, vcol=True)
+    print('parts: %d' % len(obs))
+
+
+if __name__ == '__main__':
+    out = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else os.path.join(os.path.dirname(__file__), 'out', 'parts.glb')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    build(out)

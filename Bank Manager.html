@@ -39,12 +39,13 @@
   <main id="main">
     <div id="stage">
       <canvas id="c" aria-label="The view from your teller window"></canvas>
+      <div id="dio" aria-hidden="true"><i class="ts t"></i><i class="ts b"></i></div>
       <div id="booth" aria-hidden="true"><i class="glare"></i><i class="sill"></i></div>
-      <div id="bubble" hidden></div>
+      <div id="bubble" aria-live="polite" hidden></div>
       <div id="float"></div>
       <div id="ticker"></div>
       <div id="wkban" role="status" hidden></div>
-      <div id="clock" role="group" hidden><span>Counter time</span><i aria-hidden="true"><b></b></i><em></em></div>
+      <div id="clock" role="group" hidden><span class="ck-l">Counter time</span><i aria-hidden="true"><b></b></i><em></em></div>
     </div>
     <section id="desk" aria-live="polite">
       <div id="docs" tabindex="0" role="region" aria-label="Case papers"><div id="docsIn"></div></div>
@@ -61,8 +62,13 @@
 <div id="cookieNote" role="region" aria-label="Cookie notice" hidden><span>This game uses a cookie to record your game sessions.</span><button type="button" id="cookieOk">OK</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="web/gltf-loader.js"></script>
+<script src="web/meshopt-decoder.js"></script>
+<script src="web/models.js"></script>
+<script src="web/toons.js"></script>
 
 <script src="engine/engine.js"></script>
+<script src="web/brand.js"></script>
 <script src="web/scene.js"></script>
 <script src="web/ui.js"></script>
 <script src="web/screens.js"></script>
